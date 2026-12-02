@@ -234,6 +234,26 @@ fn main() -> std::io::Result<()> {
                                 dialog: Dialog::new(&title, &body, 60),
                                 after: AfterDialog::WeaponChoice,
                             };
+                        } else if !player.epilogue_done {
+                            let epilogue = data
+                                .quest("island_01_quest_01a")
+                                .filter(|q| !q.dialog.is_empty());
+                            if let Some(q) = epilogue {
+                                player.epilogue_done = true;
+                                let _ = player.write(&save_path);
+                                state = State::Dialog {
+                                    dialog: Dialog::new("Mushy", &q.dialog.join("\n\n"), 60),
+                                    after: AfterDialog::Done,
+                                };
+                            } else {
+                                let summary = quest
+                                    .map(|q| q.summary_complete.clone())
+                                    .unwrap_or_else(|| "Quest complete.".to_string());
+                                state = State::Dialog {
+                                    dialog: Dialog::new("Mushy", &summary, 60),
+                                    after: AfterDialog::Done,
+                                };
+                            }
                         } else {
                             let summary = quest
                                 .map(|q| q.summary_complete.clone())

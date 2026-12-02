@@ -175,12 +175,19 @@ impl Data {
         if let Ok(json) = read("quests.json") {
             if let Some(map) = json.as_object() {
                 for (k, v) in map {
+                    // Entries are either a plain string or {"text": "..."}.
+                    // Later quests use both forms in the same file.
                     let dialog: Vec<String> = v["dialog"]
                         .as_array()
                         .map(|a| {
                             a.iter()
-                                .filter_map(|e| e.get("text").and_then(|t| t.as_str()))
-                                .map(|s| s.to_string())
+                                .filter_map(|e| {
+                                    e.as_str().map(|s| s.to_string()).or_else(|| {
+                                        e.get("text")
+                                            .and_then(|t| t.as_str())
+                                            .map(|s| s.to_string())
+                                    })
+                                })
                                 .collect()
                         })
                         .unwrap_or_default();

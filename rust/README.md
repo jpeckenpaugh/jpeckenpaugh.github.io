@@ -41,6 +41,8 @@ fight (`[ A / Investigate ]`).
 - Two encounters: Mushy's door (quest 00, one crow) and the east end of Ave B
   (optional, two crows). The optional fight is where target selection shows up.
 - Home at the west end: `A` rests to full HP/MP.
+- After quest 00, knocking again plays `island_01_quest_01a`'s follow-up
+  dialog (the "Once upon a time..." thank-you scene) once, then a short summary.
 - Journal (`M`): name, level, HP/MP, ATK, GP, XP, weapon, quest title with
   active/complete text from `quests.json`, and carried items.
 - Weapon choice at the door: the **Mycostaff** (+10 max MP, unlocks Magic Spark

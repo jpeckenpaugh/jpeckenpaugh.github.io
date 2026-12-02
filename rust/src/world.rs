@@ -35,6 +35,9 @@ pub struct Player {
     pub quest_done: bool,
     #[serde(default)]
     pub roaming_done: bool,
+    /// Set after the post-quest follow-up dialog at Mushy's door.
+    #[serde(default)]
+    pub epilogue_done: bool,
     /// "staff", "club", or "" before the quest choice. The staff unlocks
     /// spells; the club trades magic for attack.
     #[serde(default)]
@@ -60,6 +63,7 @@ impl Default for Player {
             level: 1,
             quest_done: false,
             roaming_done: false,
+            epilogue_done: false,
             weapon: String::new(),
             atk: 5,
             inventory: BTreeMap::from([

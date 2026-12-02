@@ -807,6 +807,13 @@ mod tests {
     }
 
     #[test]
+    fn string_and_object_dialogs_both_parse() {
+        let data = Data::load().expect("assets");
+        let q = data.quest("island_01_quest_01a").expect("follow-up quest");
+        assert!(!q.dialog.is_empty(), "string dialog entries were dropped");
+    }
+
+    #[test]
     fn quest_data_drives_the_encounter() {
         let data = Data::load().expect("assets");
         let q = data.quest("island_01_quest_00").expect("quest 00");
