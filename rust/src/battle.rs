@@ -395,7 +395,12 @@ impl Battle {
     /// Mushy's turn, then the enemies'. Shared by every completed action.
     fn after_player(&mut self, player: &mut Player) {
         if let Some(i) = self.first_alive() {
-            let dmg = Self::damage(6, self.enemies[i].defense, &mut self.rng, 1);
+            let dmg = Self::damage(
+                6 + player.recruits,
+                self.enemies[i].defense,
+                &mut self.rng,
+                1,
+            );
             self.enemies[i].hp -= dmg;
             let name = self.enemies[i].name.clone();
             self.push_log(format!("Mushy strikes {} for {} damage.", name, dmg));

@@ -51,6 +51,10 @@ fight (`[ A / Investigate ]`).
   the most-hurt party member for 3 HP each turn.
 - Mushy's HP/MP persist between battles (seeded from the `followers.json`
   values) and are restored by resting at home.
+- Quest 01c ("Three's a Team"): after 01b, knocking at Mushy's door starts it.
+  The Ave B prompt becomes `[ A / Seek Crows ]` and repeats; each win recruits
+  one mini mushroom (two needed, +50 XP, each recruit also adds +1 to Mushy's
+  strike). The journal tracks progress.
 - Stat points: the 01a epilogue grants 10 (quest 01b, "First Steps, First
   Stats"). `P` opens the allocation screen; A spends a point on HP/MP (+2) or
   ATK/DEF (+1). Spending the last point completes 01b and grants 50 XP.
@@ -77,10 +81,10 @@ fight (`[ A / Investigate ]`).
 cd rust && cargo test
 ```
 
-Sixteen tests cover the damage floor, target cycling (skipping dead enemies),
+Eighteen tests cover the damage floor, target cycling (skipping dead enemies),
 MP costs, healing caps at max HP, item consumption, staff-gated spells, shop
 purchases (gear once, consumables stack, affordability), stat spending and
-01b completion, Beba's heal, Mushy's persisted HP, battle
+01b completion, 01c recruitment (and no recruiting before the quest), Beba's heal, Mushy's persisted HP, battle
 termination/rewards, and that the encounter is driven by `quests.json`.
 The weapon choice itself is covered by the capture harness rather than a unit
 test, because it lives in the state machine.

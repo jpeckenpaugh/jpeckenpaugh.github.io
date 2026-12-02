@@ -42,6 +42,13 @@ pub struct Player {
     pub stat_points: i32,
     #[serde(default)]
     pub quest_01b_done: bool,
+    #[serde(default)]
+    pub quest_01c_started: bool,
+    #[serde(default)]
+    pub quest_01c_done: bool,
+    /// Mini mushrooms recruited for quest 01c (0..=2).
+    #[serde(default)]
+    pub recruits: i32,
     /// "staff", "club", or "" before the quest choice. The staff unlocks
     /// spells; the club trades magic for attack.
     #[serde(default)]
@@ -87,6 +94,9 @@ impl Default for Player {
             epilogue_done: false,
             stat_points: 0,
             quest_01b_done: false,
+            quest_01c_started: false,
+            quest_01c_done: false,
+            recruits: 0,
             weapon: String::new(),
             atk: 5,
             defense: 5,
@@ -257,6 +267,18 @@ impl Player {
         Ok(format!("{}.", label))
     }
 
+    /// Quest 01c: each won fight can convince one mini mushroom to join.
+    pub fn recruit_mushroom(&mut self) -> i32 {
+        if self.quest_01c_started && !self.quest_01c_done {
+            self.recruits = (self.recruits + 1).min(2);
+            if self.recruits >= 2 {
+                self.quest_01c_done = true;
+                self.xp += 50;
+            }
+        }
+        self.recruits
+    }
+
     /// Buy one unit from the shop. Consumables stack; gear is one-time and
     /// applies its bonus immediately.
     pub fn buy(&mut self, def: &crate::data::ItemDef) -> Result<String, String> {
@@ -407,8 +429,16 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
     canvas.text_center(0, &addr, YELLOW);
     if show_prompt && near_door(player.x) {
         canvas.text_center(27, "[ A / Knock ]", BRIGHT_GREEN);
-    } else if show_prompt && near_roaming(player.x) && !player.roaming_done {
-        canvas.text_center(27, "[ A / Investigate ]", BRIGHT_GREEN);
+    } else if show_prompt
+        && near_roaming(player.x)
+        && (!player.roaming_done || (player.quest_01c_started && !player.quest_01c_done))
+    {
+        let prompt = if player.roaming_done {
+            "[ A / Seek Crows ]"
+        } else {
+            "[ A / Investigate ]"
+        };
+        canvas.text_center(27, prompt, BRIGHT_GREEN);
     } else if show_prompt && near_home(player.x) {
         canvas.text_center(27, "[ A / Rest ]", BRIGHT_GREEN);
     }
@@ -607,6 +637,7 @@ pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
         format!("Weapon   {}", weapon),
         format!("Mushy    {}/{} HP", player.mushy_hp, player.mushy_max_hp),
         format!("Points   {}", player.stat_points),
+        format!("Shrooms  {}/2", player.recruits),
     ];
     for (i, line) in lines.iter().enumerate() {
         canvas.text(x + 3, y + 2 + i as i32, line, WHITE);
@@ -794,6 +825,25 @@ mod tests {
         assert_eq!(p.xp, 90);
         assert_eq!(p.atk, 6);
         assert!(result.contains("Quest complete"));
+    }
+
+    #[test]
+    fn recruiting_two_mushrooms_completes_01c() {
+        let mut p = Player::default();
+        p.quest_01c_started = true;
+        assert_eq!(p.recruit_mushroom(), 1);
+        assert!(!p.quest_01c_done);
+        assert_eq!(p.recruit_mushroom(), 2);
+        assert!(p.quest_01c_done);
+        assert_eq!(p.xp, 50);
+        assert_eq!(p.recruit_mushroom(), 2, "no third recruit");
+    }
+
+    #[test]
+    fn recruiting_requires_the_quest() {
+        let mut p = Player::default();
+        assert_eq!(p.recruit_mushroom(), 0);
+        assert!(!p.quest_01c_done);
     }
 
     #[test]

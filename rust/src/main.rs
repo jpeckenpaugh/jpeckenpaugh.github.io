@@ -128,7 +128,15 @@ fn main() -> std::io::Result<()> {
                 }
                 State::Victory { gp, xp } => {
                     draw_street(&mut canvas, &data, &player, false);
-                    let (title, summary) = if last_tag == "roaming" {
+                    let (title, summary) = if last_tag == "recruit" {
+                        (
+                            "Crows Routed",
+                            format!(
+                                "A mini mushroom peeks out, then follows you home. {}/2 recruited.",
+                                player.recruits
+                            ),
+                        )
+                    } else if last_tag == "roaming" {
                         (
                             "Crows Routed",
                             "The pair scatter over the rooftops. Ave B is quiet again.".to_string(),
@@ -272,24 +280,67 @@ fn main() -> std::io::Result<()> {
                                     after: AfterDialog::Done,
                                 };
                             }
+                        } else if player.quest_01b_done && !player.quest_01c_started {
+                            player.quest_01c_started = true;
+                            let _ = player.write(&save_path);
+                            let dialog = data
+                                .quest("island_01_quest_01c")
+                                .filter(|q| !q.dialog.is_empty());
+                            if let Some(q) = dialog {
+                                state = State::Dialog {
+                                    dialog: Dialog::new(&q.title, &q.dialog.join("\n\n"), 60),
+                                    after: AfterDialog::Done,
+                                };
+                            } else {
+                                state = State::Dialog {
+                                    dialog: Dialog::new(
+                                        "Mushy",
+                                        "Find two more mini mushrooms in the crows' territory.",
+                                        60,
+                                    ),
+                                    after: AfterDialog::Done,
+                                };
+                            }
                         } else {
                             let summary = quest
                                 .map(|q| q.summary_complete.clone())
                                 .unwrap_or_else(|| "Quest complete.".to_string());
-                            let text = format!("Mushy leans out of the window. \"{}\"", summary);
+                            let text = if player.quest_01c_done {
+                                "Mushy leans out of the window. \"Three of us now. Go see the temple when you can.\"".to_string()
+                            } else if player.quest_01c_started {
+                                format!(
+                                    "Mushy is counting mushrooms. {}/2 have joined so far.",
+                                    player.recruits
+                                )
+                            } else {
+                                format!("Mushy leans out of the window. \"{}\"", summary)
+                            };
                             state = State::Dialog {
                                 dialog: Dialog::new("Mushy", &text, 60),
                                 after: AfterDialog::Done,
                             };
                         }
-                    } else if near_roaming(player.x) && !player.roaming_done {
-                        let text = "Two young crows wheel over the east end of the avenue, jeering at the rooftops. They have not seen you yet.";
+                    } else if near_roaming(player.x)
+                        && (!player.roaming_done
+                            || (player.quest_01c_started && !player.quest_01c_done))
+                    {
+                        let (text, tag) = if player.roaming_done {
+                            (
+                                "The crows are back, and they have brought friends. A mini mushroom watches from the bushes.",
+                                "recruit",
+                            )
+                        } else {
+                            (
+                                "Two young crows wheel over the east end of the avenue, jeering at the rooftops. They have not seen you yet.",
+                                "roaming",
+                            )
+                        };
                         state = State::Dialog {
                             dialog: Dialog::new("Ave B", text, 60),
                             after: AfterDialog::Battle {
                                 opponent: "baby_crow".to_string(),
                                 count: 2,
-                                tag: "roaming",
+                                tag,
                             },
                         };
                     }
@@ -361,6 +412,8 @@ fn main() -> std::io::Result<()> {
                             if last_tag == "roaming" {
                                 player.roaming_done = true;
                                 player.beba = true;
+                            } else if last_tag == "recruit" {
+                                player.recruit_mushroom();
                             }
                             let _ = player.write(&save_path);
                             state = State::Victory { gp, xp };
