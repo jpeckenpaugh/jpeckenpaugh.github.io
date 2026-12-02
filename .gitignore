@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 venv/
+
+/rust/target/
+/saves/rust-slot1.json

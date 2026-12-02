@@ -1,0 +1,67 @@
+# Lokarta — Rust terminal slice
+
+A playable Rust port of the `world_story_v01` idea: title → street → knock on
+Mushy's door → dialog → baby-crow battle → reward → save/continue. It reads the
+game's existing JSON assets (`legacy/data/*.json`) rather than re-inventing them.
+
+```sh
+cd rust
+cargo run
+```
+
+Run from the repo root instead if you prefer:
+
+```sh
+cargo run --manifest-path rust/Cargo.toml
+```
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `←` / `→` or `H` / `L` | Walk the street (camera follows) |
+| `A` / `Enter` | Confirm, talk, advance dialog, attack |
+| `S` | Back / skip dialog page |
+| `↑` / `↓` | Menu and battle command selection |
+| `Q` / `Esc` | Quit (writes the save) |
+
+Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
+
+## What is implemented
+
+- 100×30 true-color ANSI canvas (`src/canvas.rs`) with sprites, masks, boxes,
+  bars, and a single-frame serializer.
+- Street scene (`src/world.rs`): houses, trees, clouds, grass, a road, player,
+  Mushy, address readout (`#N Ave A` / `Ave B`), HUD, and camera clamping.
+- Dialog box with word wrapping and paging.
+- Battle (`src/battle.rs`): two Baby Crows from `opponents.json`, Attack /
+  Magic Spark / Defend, Mushy as an ally, shared log, HP/MP bars, XP/GP rewards,
+  level-up, defeat/retry.
+- Save/continue to `saves/rust-slot1.json` (same field shape as `Player` in the
+  Python game).
+- Title screen using the `lokarta_logo` and `cloud_small_*` objects.
+
+## Deliberate differences from the Python build
+
+- **Panels do not overlap.** The deployed `ui_v08` draws its 40-column battle log
+  at x=60 and then draws the 45-column command box on top, clipping the log's
+  first characters. Here the command panel is 36 wide at x=1 and the log is 61
+  wide at x=38.
+- **Only dirty frames are drawn.** The loop redraws on input, not at 20–30 fps.
+- **Input is never dropped during animation.** There is no box open/close
+  animation to gate input on.
+
+## Why `std` and not `no_std`
+
+A terminal build needs raw mode, stdin key events, window size, and stdout. In
+`no_std` those require a custom platform layer, which is exactly the part this
+crate exists to exercise. `canvas`, `data`, `world`, and `battle` are written
+without platform assumptions, so they can move behind a `Platform` trait (and
+`no_std + alloc`) when the browser/WASM front-end is added.
+
+## Known gaps
+
+- Reads `legacy/data/`; repoint to `docs/data/` before `legacy/` is deleted.
+- One quest, one encounter, one map slice.
+- No audio.
+- No WASM/browser target yet.

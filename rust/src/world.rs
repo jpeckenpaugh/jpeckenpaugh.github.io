@@ -1,0 +1,371 @@
+//! The street scene, the title screen, and the little dialog box.
+//!
+//! This is the readable "same place" as `travel_v01.py`: a 100x30 street with
+//! houses, trees, a road, an address readout, and Mushy standing outside a door.
+//! It is a slice, not a reimplementation: enough world to prove the port.
+
+use serde::{Deserialize, Serialize};
+
+use crate::canvas::{Canvas, BORDER, BRIGHT_GREEN, BROWN, CYAN, DIM, GREEN, RED, WHITE, YELLOW};
+use crate::data::Data;
+
+pub const SCREEN_W: i32 = 100;
+pub const SCREEN_H: i32 = 30;
+const WORLD_W: i32 = 240;
+const HOUSE_Y: i32 = 6;
+const GROUND_Y: i32 = 16;
+const PLAYER_Y: i32 = 19;
+const DOOR_HOUSE_X: i32 = 118;
+const DOOR_X: i32 = DOOR_HOUSE_X + 12;
+const DOOR_RANGE: i32 = 7;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Player {
+    pub name: String,
+    pub x: i32,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub mp: i32,
+    pub max_mp: i32,
+    pub gp: i32,
+    pub xp: i32,
+    pub level: i32,
+    pub quest_done: bool,
+}
+
+impl Default for Player {
+    fn default() -> Self {
+        Player {
+            name: "Arin".into(),
+            x: 96,
+            hp: 20,
+            max_hp: 20,
+            mp: 10,
+            max_mp: 10,
+            gp: 100,
+            xp: 0,
+            level: 1,
+            quest_done: false,
+        }
+    }
+}
+
+impl Player {
+    pub fn load(path: &std::path::Path) -> Option<Player> {
+        let text = std::fs::read_to_string(path).ok()?;
+        serde_json::from_str::<Player>(&text).ok()
+    }
+
+    pub fn write(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(path, serde_json::to_string_pretty(self).unwrap_or_default())
+    }
+}
+
+/// One page of dialog. Text is pre-wrapped by `Dialog::new`.
+pub struct Dialog {
+    pub title: String,
+    pub pages: Vec<Vec<String>>,
+    pub page: usize,
+}
+
+impl Dialog {
+    pub fn new(title: &str, text: &str, width: usize) -> Self {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let mut lines = Vec::new();
+        let mut line = String::new();
+        for word in words {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                lines.push(line.trim_end().to_string());
+                line.clear();
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        if !line.is_empty() {
+            lines.push(line);
+        }
+        let pages = lines.chunks(7).map(|c| c.to_vec()).collect::<Vec<_>>();
+        Dialog {
+            title: title.into(),
+            pages: if pages.is_empty() {
+                vec![vec![String::new()]]
+            } else {
+                pages
+            },
+            page: 0,
+        }
+    }
+
+    pub fn at_end(&self) -> bool {
+        self.page + 1 >= self.pages.len()
+    }
+
+    pub fn advance(&mut self) {
+        if !self.at_end() {
+            self.page += 1;
+        }
+    }
+}
+
+pub fn address(x: i32) -> String {
+    if x < 30 {
+        "Main Street".into()
+    } else if x < 170 {
+        format!("#{} Ave A", 1 + (x - 30) / 14)
+    } else if x < 214 {
+        "Ave B".into()
+    } else {
+        "Ave C".into()
+    }
+}
+
+pub fn near_door(player_x: i32) -> bool {
+    (player_x - DOOR_X).abs() <= DOOR_RANGE
+}
+
+fn hash(x: i32, y: i32) -> u32 {
+    let mut h = (x as u32).wrapping_mul(374_761_393) ^ (y as u32).wrapping_mul(668_265_263);
+    h ^= h >> 13;
+    h = h.wrapping_mul(1_274_126_177);
+    h ^ (h >> 16)
+}
+
+fn draw_player(canvas: &mut Canvas, x: i32, y: i32) {
+    canvas.text(x, y, " o ", (240, 210, 170));
+    canvas.text(x, y + 1, "/|\\", (120, 180, 220));
+    canvas.text(x, y + 2, "/ \\", (200, 190, 170));
+}
+
+fn draw_mushy(canvas: &mut Canvas, x: i32, y: i32) {
+    canvas.text(x, y, " .-. ", (220, 160, 150));
+    canvas.text(x, y + 1, "(o o)", (240, 210, 200));
+    canvas.text(x, y + 2, " `-' ", (200, 150, 140));
+    canvas.text(x, y + 3, "/   \\", (160, 120, 110));
+}
+
+/// Draw the whole street. `camera` is derived from the player.
+pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player) {
+    canvas.clear();
+    let camera = (player.x - 40).clamp(0, WORLD_W - SCREEN_W);
+
+    // Sky: a few clouds sliding at half camera speed.
+    for (i, wx) in [12, 58, 104, 150, 196].iter().enumerate() {
+        let sx = wx - camera / 2;
+        if sx > -20 && sx < SCREEN_W {
+            if let Some(cloud) = data.obj(if i % 2 == 0 {
+                "cloud_small_1"
+            } else {
+                "cloud_small_2"
+            }) {
+                canvas.sprite(
+                    sx + i as i32,
+                    1 + (i as i32 % 2),
+                    &cloud.art,
+                    &cloud.mask,
+                    &data.colors,
+                    WHITE,
+                );
+            }
+        }
+    }
+
+    // Treeline behind the houses.
+    if let Some(tree) = data.obj("tree_large") {
+        for wx in [0, 34, 70, 106, 142, 178, 214] {
+            let sx = wx - camera;
+            if sx > -14 && sx < SCREEN_W {
+                canvas.sprite(sx, 8, &tree.art, &tree.mask, &data.colors, GREEN);
+            }
+        }
+    }
+
+    // Houses. The art is 25x10; six of them fit across the walkable street.
+    if let Some(house) = data.obj("house") {
+        for wx in [10, 46, 82, 118, 154, 190] {
+            let sx = wx - camera;
+            if sx > -26 && sx < SCREEN_W {
+                canvas.sprite(sx, HOUSE_Y, &house.art, &house.mask, &data.colors, BROWN);
+                // A warm door light in the middle of each facade.
+                canvas.put(sx + 12, HOUSE_Y + 7, '◎', (240, 200, 120));
+            }
+        }
+    }
+
+    // Ground texture and road.
+    for y in GROUND_Y..SCREEN_H {
+        for x in 0..SCREEN_W {
+            let wx = x + camera;
+            if y < 23 {
+                let h = hash(wx / 2, y);
+                if h % 13 == 0 {
+                    canvas.put(x, y, '~', (78, 140, 78));
+                } else if h % 41 == 0 {
+                    canvas.put(x, y, '·', (120, 180, 120));
+                } else {
+                    canvas.put(x, y, '·', (42, 74, 42));
+                }
+            } else if y < 27 {
+                let h = hash(wx, y);
+                canvas.put(x, y, if h % 17 == 0 { '·' } else { '░' }, (86, 74, 58));
+            }
+        }
+    }
+    // Road edges.
+    for x in 0..SCREEN_W {
+        canvas.put(x, 23, '─', (120, 100, 78));
+        canvas.put(x, 26, '─', (120, 100, 78));
+    }
+    // Centre line dashes.
+    for x in 0..SCREEN_W {
+        let wx = x + camera;
+        if (wx / 3) % 4 == 0 {
+            canvas.put(x, 24, '─', (160, 140, 100));
+        }
+    }
+
+    // Scenery in front of the houses.
+    if let Some(bush) = data.obj("flower_box_small") {
+        for wx in [20, 56, 128, 164, 200] {
+            let sx = wx - camera;
+            if sx > -8 && sx < SCREEN_W {
+                canvas.sprite(sx, 15, &bush.art, &bush.mask, &data.colors, GREEN);
+            }
+        }
+    }
+
+    // Mushy waits by the door.
+    let mushy_sx = DOOR_X - 8 - camera;
+    if mushy_sx > -6 && mushy_sx < SCREEN_W {
+        draw_mushy(canvas, mushy_sx, PLAYER_Y);
+    }
+
+    // Player.
+    draw_player(canvas, player.x - camera, PLAYER_Y);
+
+    // Address readout, the way `travel_v01` shows it.
+    let addr = format!("[ {} ]", address(player.x));
+    canvas.text_center(0, &addr, YELLOW);
+    if near_door(player.x) {
+        canvas.text_center(27, "[ A / Knock ]", BRIGHT_GREEN);
+    }
+
+    // HUD.
+    canvas.text(
+        1,
+        28,
+        &format!(
+            "HP {}/{}  MP {}/{}  GP {}  XP {}",
+            player.hp, player.max_hp, player.mp, player.max_mp, player.gp, player.xp
+        ),
+        WHITE,
+    );
+    canvas.text(1, 29, "arrows move   A confirm   S back   Q quit", DIM);
+    let lvl = format!("Lv{} {}", player.level, player.name);
+    canvas.text(SCREEN_W - lvl.chars().count() as i32 - 1, 28, &lvl, CYAN);
+}
+
+pub fn draw_dialog(canvas: &mut Canvas, dialog: &Dialog) {
+    let w = 72;
+    let h = 12;
+    let x = (SCREEN_W - w) / 2;
+    let y = 15;
+    canvas.frame(x, y, w, h, &dialog.title, BORDER);
+    if let Some(lines) = dialog.pages.get(dialog.page) {
+        for (i, line) in lines.iter().enumerate() {
+            canvas.text(x + 2, y + 1 + i as i32, line, WHITE);
+        }
+    }
+    let hint = if dialog.at_end() {
+        "[ A / Continue ]"
+    } else {
+        "[ A / Next    S / Skip ]"
+    };
+    canvas.text(
+        x + (w - hint.chars().count() as i32) / 2,
+        y + h - 2,
+        hint,
+        YELLOW,
+    );
+}
+
+pub fn draw_title(canvas: &mut Canvas, data: &Data, has_save: bool, selection: usize) {
+    canvas.clear();
+    if let Some(logo) = data.obj("lokarta_logo") {
+        let w = logo
+            .art
+            .iter()
+            .map(|l| l.chars().count())
+            .max()
+            .unwrap_or(0) as i32;
+        let x = (SCREEN_W - w) / 2;
+        canvas.sprite(x, 5, &logo.art, &logo.mask, &data.colors, (120, 160, 240));
+    }
+    canvas.text_center(11, "Rust terminal slice", DIM);
+
+    let entries = menu_entries(has_save);
+    for (i, label) in entries.iter().enumerate() {
+        let y = 16 + i as i32 * 2;
+        let text = if i == selection {
+            format!("[ {} ]", label)
+        } else {
+            format!("  {}  ", label)
+        };
+        canvas.text_center(y, &text, if i == selection { YELLOW } else { WHITE });
+    }
+    if has_save {
+        canvas.text_center(23, "(Continue loads saves/rust-slot1.json)", DIM);
+    }
+    canvas.text_center(27, "arrows select   A confirm   Q quit", DIM);
+}
+
+pub fn menu_entries(has_save: bool) -> Vec<&'static str> {
+    if has_save {
+        vec!["Continue", "New Game", "Quit"]
+    } else {
+        vec!["New Game", "Quit"]
+    }
+}
+
+pub fn draw_game_over(canvas: &mut Canvas, message: &str) {
+    let w = 56;
+    let h = 9;
+    let x = (SCREEN_W - w) / 2;
+    let y = 10;
+    canvas.frame(x, y, w, h, "Defeat", RED);
+    canvas.text_center(y + 2, message, WHITE);
+    canvas.text_center(y + 4, "Your purse is lighter, but you live.", DIM);
+    canvas.text_center(y + h - 2, "[ A / Return to Street ]", YELLOW);
+}
+
+pub fn draw_victory(canvas: &mut Canvas, title: &str, text: &str) {
+    let w = 72;
+    let h = 10;
+    let x = (SCREEN_W - w) / 2;
+    let y = 15;
+    canvas.frame(x, y, w, h, title, BRIGHT_GREEN);
+    let dialog = Dialog::new(title, text, (w - 4) as usize);
+    if let Some(lines) = dialog.pages.first() {
+        for (i, line) in lines.iter().enumerate() {
+            canvas.text(x + 2, y + 1 + i as i32, line, WHITE);
+        }
+    }
+    canvas.text_center(y + h - 2, "[ A / Continue ]", YELLOW);
+}
+
+/// Small helper used by the battle screen for consistent panel placement.
+pub fn panel(
+    canvas: &mut Canvas,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    title: &str,
+    color: (u8, u8, u8),
+) {
+    canvas.frame(x, y, w, h, title, color);
+}
