@@ -32,8 +32,8 @@ use battle::{draw_battle, draw_defeat_overlay, draw_victory_overlay, Battle, Pha
 use canvas::Canvas;
 use data::Data;
 use world::{
-    address, draw_dialog, draw_game_over, draw_street, draw_title, draw_victory, menu_entries,
-    near_door, near_home, near_roaming, Dialog, Player, SCREEN_H, SCREEN_W,
+    address, draw_choice, draw_dialog, draw_game_over, draw_street, draw_title, draw_victory,
+    menu_entries, near_door, near_home, near_roaming, Dialog, Player, SCREEN_H, SCREEN_W,
 };
 
 enum AfterDialog {
@@ -42,6 +42,7 @@ enum AfterDialog {
         count: usize,
         tag: &'static str,
     },
+    WeaponChoice,
     Done,
 }
 
@@ -50,6 +51,7 @@ enum State {
     Street,
     Dialog { dialog: Dialog, after: AfterDialog },
     Battle { battle: Battle },
+    WeaponChoice { cursor: usize },
     Victory { gp: i32, xp: i32 },
     Defeat,
 }
@@ -102,6 +104,16 @@ fn main() -> std::io::Result<()> {
                     } else if battle.phase == Phase::Defeat {
                         draw_defeat_overlay(&mut canvas);
                     }
+                }
+                State::WeaponChoice { cursor } => {
+                    draw_street(&mut canvas, &data, &player, false);
+                    draw_choice(
+                        &mut canvas,
+                        "Choose a Weapon",
+                        "Mushy offers two weapons. The Mycostaff deepens your mana and teaches Magic Spark. The Mycoclub is heavy, and hits far harder than a bare fist.",
+                        &["Take the Mycostaff", "Take the Mycoclub"],
+                        *cursor,
+                    );
                 }
                 State::Victory { gp, xp } => {
                     draw_street(&mut canvas, &data, &player, false);
@@ -215,16 +227,9 @@ fn main() -> std::io::Result<()> {
                                 .unwrap_or_else(|| {
                                     format!("You knock on {}. Mushy opens the door.", address(130))
                                 });
-                            let (opponent, count) = quest
-                                .map(|q| (q.opponent.clone(), q.count))
-                                .unwrap_or_else(|| ("baby_crow".to_string(), 1));
                             state = State::Dialog {
                                 dialog: Dialog::new(&title, &body, 60),
-                                after: AfterDialog::Battle {
-                                    opponent,
-                                    count,
-                                    tag: "quest",
-                                },
+                                after: AfterDialog::WeaponChoice,
                             };
                         } else {
                             let summary = quest
@@ -276,12 +281,10 @@ fn main() -> std::io::Result<()> {
                                 battle.reward_gp = gp;
                                 battle.reward_xp = xp;
                                 battle.mark_quest = *tag == "quest";
-                                if *tag == "quest" {
-                                    player.has_staff = true;
-                                }
                                 last_tag = tag;
                                 state = State::Battle { battle };
                             }
+                            AfterDialog::WeaponChoice => state = State::WeaponChoice { cursor: 0 },
                             AfterDialog::Done => state = State::Street,
                         }
                     } else {
@@ -319,6 +322,35 @@ fn main() -> std::io::Result<()> {
                     }
                 }
                 KeyCode::Char('s') | KeyCode::Esc => battle.cancel(),
+                _ => {}
+            },
+            State::WeaponChoice { cursor } => match key.code {
+                KeyCode::Up | KeyCode::Down => {
+                    *cursor = 1 - *cursor;
+                }
+                KeyCode::Enter | KeyCode::Char('a') => {
+                    if *cursor == 0 {
+                        player.weapon = "staff".to_string();
+                        player.max_mp += 10;
+                        player.mp = player.max_mp;
+                    } else {
+                        player.weapon = "club".to_string();
+                        player.atk += 5;
+                    }
+                    let _ = player.write(&save_path);
+                    let quest = data.quest("island_01_quest_00");
+                    let opponent = quest
+                        .map(|q| q.opponent.clone())
+                        .unwrap_or_else(|| "baby_crow".to_string());
+                    let count = quest.map(|q| q.count).unwrap_or(1);
+                    let mut battle = Battle::new(&data, &opponent, count, &player);
+                    battle.reward_gp = quest.map(|q| q.reward_gp).unwrap_or(25);
+                    battle.reward_xp = quest.map(|q| q.reward_xp).unwrap_or(40);
+                    battle.mark_quest = true;
+                    last_tag = "quest";
+                    state = State::Battle { battle };
+                }
+                KeyCode::Esc => state = State::Street,
                 _ => {}
             },
             State::Victory { .. } => {

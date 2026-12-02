@@ -23,7 +23,7 @@ cargo run --manifest-path rust/Cargo.toml
 | `←` / `→` or `H` / `L` | Walk the street (camera follows) |
 | `A` / `Enter` | Confirm, talk, advance dialog, attack |
 | `S` | Back / skip dialog page / cancel targeting |
-| `↑` / `↓` | Menu and battle command selection |
+| `↑` / `↓` | Menu, battle command, and weapon selection |
 | `←` / `→` | Pick a battle target when several enemies live |
 | `Q` / `Esc` | Quit (writes the save) |
 
@@ -39,9 +39,10 @@ fight (`[ A / Investigate ]`).
   Mushy, address readout (`#N Ave A` / `Ave B`), HUD, and camera clamping.
 - Two encounters: Mushy's door (quest 00, one crow) and the east end of Ave B
   (optional, two crows). The optional fight is where target selection shows up.
-- Home at the west end: `A` rests to full HP/MP. The Mycostaff, granted when
-  quest 00 starts, unlocks the Spells menu; before that only Attack / Items /
-  Defend / Flee are available.
+- Home at the west end: `A` rests to full HP/MP.
+- Weapon choice at the door: the **Mycostaff** (+10 max MP, unlocks Magic Spark
+  and Healing Touch) or the **Mycoclub** (+5 ATK, no spells). The choice is
+  saved and shown in the HUD. Spells stays closed without the staff.
 - Quest 00 is data-driven: title, six dialog entries, the opponent and its
   count come from `quests.json` (`island_01_quest_00`), not hardcoded strings.
 - Dialog box with word wrapping and paging.
@@ -63,6 +64,8 @@ cd rust && cargo test
 Eight tests cover the damage floor, target cycling (skipping dead enemies),
 MP costs, healing caps at max HP, item consumption, staff-gated spells, battle
 termination/rewards, and that the encounter is driven by `quests.json`.
+The weapon choice itself is covered by the capture harness rather than a unit
+test, because it lives in the state machine.
 
 ## Deliberate differences from the Python build
 

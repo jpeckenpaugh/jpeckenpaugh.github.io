@@ -35,9 +35,12 @@ pub struct Player {
     pub quest_done: bool,
     #[serde(default)]
     pub roaming_done: bool,
-    /// The Mycostaff is granted at the start of quest 00 and unlocks spells.
+    /// "staff", "club", or "" before the quest choice. The staff unlocks
+    /// spells; the club trades magic for attack.
     #[serde(default)]
-    pub has_staff: bool,
+    pub weapon: String,
+    #[serde(default = "default_atk")]
+    pub atk: i32,
     /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
     #[serde(default)]
     pub inventory: BTreeMap<String, i32>,
@@ -57,7 +60,8 @@ impl Default for Player {
             level: 1,
             quest_done: false,
             roaming_done: false,
-            has_staff: false,
+            weapon: String::new(),
+            atk: 5,
             inventory: BTreeMap::from([
                 ("mushroom_tea".to_string(), 2),
                 ("herbal_tea".to_string(), 1),
@@ -126,6 +130,10 @@ impl Dialog {
             self.page += 1;
         }
     }
+}
+
+fn default_atk() -> i32 {
+    5
 }
 
 pub fn address(x: i32) -> String {
@@ -295,7 +303,12 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
         WHITE,
     );
     canvas.text(1, 29, "arrows move   A confirm   S back   Q quit", DIM);
-    let lvl = format!("Lv{} {}", player.level, player.name);
+    let weapon = match player.weapon.as_str() {
+        "staff" => " · Staff",
+        "club" => " · Club",
+        _ => "",
+    };
+    let lvl = format!("Lv{} {}{}", player.level, player.name, weapon);
     canvas.text(SCREEN_W - lvl.chars().count() as i32 - 1, 28, &lvl, CYAN);
 }
 
@@ -321,6 +334,29 @@ pub fn draw_dialog(canvas: &mut Canvas, dialog: &Dialog) {
         hint,
         YELLOW,
     );
+}
+
+pub fn draw_choice(canvas: &mut Canvas, title: &str, text: &str, options: &[&str], cursor: usize) {
+    let w = 66;
+    let h = 13;
+    let x = (SCREEN_W - w) / 2;
+    let y = 14;
+    canvas.frame(x, y, w, h, title, BORDER);
+    let dialog = Dialog::new(title, text, (w - 4) as usize);
+    if let Some(lines) = dialog.pages.first() {
+        for (i, line) in lines.iter().enumerate() {
+            canvas.text(x + 2, y + 1 + i as i32, line, WHITE);
+        }
+    }
+    for (i, option) in options.iter().enumerate() {
+        let oy = y + h - 5 + i as i32 * 2;
+        let label = if i == cursor {
+            format!("[ {} ]", option)
+        } else {
+            format!("  {}  ", option)
+        };
+        canvas.text(x + 4, oy, &label, if i == cursor { YELLOW } else { WHITE });
+    }
 }
 
 pub fn draw_title(canvas: &mut Canvas, data: &Data, has_save: bool, selection: usize) {

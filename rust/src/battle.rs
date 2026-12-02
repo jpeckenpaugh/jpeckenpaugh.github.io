@@ -268,7 +268,7 @@ impl Battle {
                 _ => self.try_flee(player),
             },
             Menu::Spells => {
-                if !player.has_staff {
+                if player.weapon != "staff" {
                     self.push_log("You know no spells yet.".into());
                     return;
                 }
@@ -348,7 +348,7 @@ impl Battle {
             0 => {
                 if let Some(enemy) = self.enemies.get_mut(target) {
                     if enemy.alive() {
-                        let dmg = Self::damage(5, enemy.defense, &mut self.rng, 1);
+                        let dmg = Self::damage(player.atk, enemy.defense, &mut self.rng, 1);
                         enemy.hp -= dmg;
                         let name = enemy.name.clone();
                         self.push_log(format!("{} hits {} for {} damage.", player.name, name, dmg));
@@ -572,32 +572,31 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
             }
         }
         Menu::Spells => {
-            if !player.has_staff {
+            if player.weapon != "staff" {
                 canvas.text(3, 19, "  (no spells known)  ", DIM);
-                canvas.text(5, 20, "Find the Mycostaff.", DIM);
-                for _ in 0..0 {}
-                return;
-            }
-            for (i, (name, cost, blurb)) in SPELLS.iter().enumerate() {
-                let y = 19 + i as i32 * 2;
-                let affordable = player.mp >= *cost;
-                let text = format!("{}  {} MP", name, cost);
-                if i == battle.cursor {
-                    canvas.text(
-                        3,
-                        y,
-                        &format!("[ {} ]", text),
-                        if affordable { YELLOW } else { DIM },
-                    );
-                } else {
-                    canvas.text(
-                        3,
-                        y,
-                        &format!("  {}  ", text),
-                        if affordable { WHITE } else { DIM },
-                    );
+                canvas.text(5, 20, "Choose the Mycostaff.", DIM);
+            } else {
+                for (i, (name, cost, blurb)) in SPELLS.iter().enumerate() {
+                    let y = 19 + i as i32 * 2;
+                    let affordable = player.mp >= *cost;
+                    let text = format!("{}  {} MP", name, cost);
+                    if i == battle.cursor {
+                        canvas.text(
+                            3,
+                            y,
+                            &format!("[ {} ]", text),
+                            if affordable { YELLOW } else { DIM },
+                        );
+                    } else {
+                        canvas.text(
+                            3,
+                            y,
+                            &format!("  {}  ", text),
+                            if affordable { WHITE } else { DIM },
+                        );
+                    }
+                    canvas.text(5, y + 1, blurb, DIM);
                 }
-                canvas.text(5, y + 1, blurb, DIM);
             }
         }
         Menu::Items => {
@@ -755,7 +754,7 @@ mod tests {
     fn spell_menu_costs_mp() {
         let (_data, mut player, mut b) = setup(1);
         player.mp = 10;
-        player.has_staff = true;
+        player.weapon = "staff".to_string();
         b.menu = Menu::Spells;
         b.cursor = 0;
         b.confirm(&mut player);
@@ -767,7 +766,7 @@ mod tests {
         let (_data, mut player, mut b) = setup(1);
         player.hp = 18;
         player.mp = 10;
-        player.has_staff = true;
+        player.weapon = "staff".to_string();
         b.menu = Menu::Spells;
         b.cursor = 1;
         b.confirm(&mut player);
@@ -798,7 +797,7 @@ mod tests {
     #[test]
     fn spells_require_the_staff() {
         let (_data, mut player, mut b) = setup(1);
-        player.has_staff = false;
+        player.weapon = String::new();
         player.mp = 10;
         b.menu = Menu::Spells;
         b.cursor = 0;
