@@ -26,6 +26,7 @@ cargo run --manifest-path rust/Cargo.toml
 | `↑` / `↓` | Menu, battle command, and weapon selection |
 | `←` / `→` | Pick a battle target when several enemies live |
 | `M` | Open the journal (stats, quest, items) |
+| `P` | Open the stat-point screen |
 | `Q` / `Esc` | Quit (writes the save) |
 
 You start at home on Main Street (`[ A / Rest ]`). Walk east until the HUD
@@ -50,6 +51,9 @@ fight (`[ A / Investigate ]`).
   the most-hurt party member for 3 HP each turn.
 - Mushy's HP/MP persist between battles (seeded from the `followers.json`
   values) and are restored by resting at home.
+- Stat points: the 01a epilogue grants 10 (quest 01b, "First Steps, First
+  Stats"). `P` opens the allocation screen; A spends a point on HP/MP (+2) or
+  ATK/DEF (+1). Spending the last point completes 01b and grants 50 XP.
 - Journal (`M`): name, level, HP/MP, ATK, GP, XP, weapon, quest title with
   active/complete text from `quests.json`, and carried items.
 - Weapon choice at the door: the **Mycostaff** (+10 max MP, unlocks Magic Spark
@@ -73,10 +77,10 @@ fight (`[ A / Investigate ]`).
 cd rust && cargo test
 ```
 
-Fourteen tests cover the damage floor, target cycling (skipping dead enemies),
+Sixteen tests cover the damage floor, target cycling (skipping dead enemies),
 MP costs, healing caps at max HP, item consumption, staff-gated spells, shop
-purchases (gear once, consumables stack, affordability), Beba's heal, Mushy's
-persisted HP, battle
+purchases (gear once, consumables stack, affordability), stat spending and
+01b completion, Beba's heal, Mushy's persisted HP, battle
 termination/rewards, and that the encounter is driven by `quests.json`.
 The weapon choice itself is covered by the capture harness rather than a unit
 test, because it lives in the state machine.

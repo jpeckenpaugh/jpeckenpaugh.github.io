@@ -38,6 +38,10 @@ pub struct Player {
     /// Set after the post-quest follow-up dialog at Mushy's door.
     #[serde(default)]
     pub epilogue_done: bool,
+    #[serde(default)]
+    pub stat_points: i32,
+    #[serde(default)]
+    pub quest_01b_done: bool,
     /// "staff", "club", or "" before the quest choice. The staff unlocks
     /// spells; the club trades magic for attack.
     #[serde(default)]
@@ -81,6 +85,8 @@ impl Default for Player {
             quest_done: false,
             roaming_done: false,
             epilogue_done: false,
+            stat_points: 0,
+            quest_01b_done: false,
             weapon: String::new(),
             atk: 5,
             defense: 5,
@@ -216,6 +222,41 @@ pub const SHOP_STOCK: [&str; 8] = [
 ];
 
 impl Player {
+    /// Spend one stat point. Returns a short confirmation, or an error.
+    pub fn spend_point(&mut self, index: usize) -> Result<String, String> {
+        if self.stat_points <= 0 {
+            return Err("No stat points to spend.".into());
+        }
+        let label = match index {
+            0 => {
+                self.max_hp += 2;
+                self.hp += 2;
+                "HP +2"
+            }
+            1 => {
+                self.max_mp += 2;
+                self.mp += 2;
+                "MP +2"
+            }
+            2 => {
+                self.atk += 1;
+                "ATK +1"
+            }
+            3 => {
+                self.defense += 1;
+                "DEF +1"
+            }
+            _ => return Err("Unknown stat.".into()),
+        };
+        self.stat_points -= 1;
+        if self.stat_points == 0 && !self.quest_01b_done {
+            self.quest_01b_done = true;
+            self.xp += 50;
+            return Ok(format!("{}. Quest complete! +50 XP", label));
+        }
+        Ok(format!("{}.", label))
+    }
+
     /// Buy one unit from the shop. Consumables stack; gear is one-time and
     /// applies its bonus immediately.
     pub fn buy(&mut self, def: &crate::data::ItemDef) -> Result<String, String> {
@@ -496,6 +537,51 @@ pub fn draw_shop(canvas: &mut Canvas, data: &Data, player: &Player, cursor: usiz
     canvas.text_center(y + h - 2, "[ A / Buy    S / Leave ]", DIM);
 }
 
+pub fn draw_levelup(
+    canvas: &mut Canvas,
+    data: &Data,
+    player: &Player,
+    cursor: usize,
+    message: &str,
+) {
+    canvas.clear();
+    let w = 60;
+    let h = 18;
+    let x = (SCREEN_W - w) / 2;
+    let y = 5;
+    let title = data
+        .quest("island_01_quest_01b")
+        .map(|q| q.title.clone())
+        .unwrap_or_else(|| "Level Up".to_string());
+    canvas.frame(x, y, w, h, &title, BORDER);
+    canvas.text(
+        x + 3,
+        y + 2,
+        &format!("Stat points: {}", player.stat_points),
+        YELLOW,
+    );
+
+    let rows = [
+        format!("HP    {}/{}", player.hp, player.max_hp),
+        format!("MP    {}/{}", player.mp, player.max_mp),
+        format!("ATK   {}", player.atk),
+        format!("DEF   {}", player.defense),
+    ];
+    for (i, row) in rows.iter().enumerate() {
+        let ry = y + 4 + i as i32 * 2;
+        if i == cursor {
+            canvas.text(x + 4, ry, &format!("> {}", row), YELLOW);
+        } else {
+            canvas.text(x + 4, ry, &format!("  {}", row), WHITE);
+        }
+        let gain = if i < 2 { "+2" } else { "+1" };
+        canvas.text(x + 30, ry, gain, DIM);
+    }
+
+    canvas.text(x + 3, y + h - 4, message, (232, 160, 120));
+    canvas.text_center(y + h - 2, "[ A / Spend    S / Close ]", DIM);
+}
+
 pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
     canvas.clear();
     let w = 86;
@@ -520,6 +606,7 @@ pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
         format!("XP       {}", player.xp),
         format!("Weapon   {}", weapon),
         format!("Mushy    {}/{} HP", player.mushy_hp, player.mushy_max_hp),
+        format!("Points   {}", player.stat_points),
     ];
     for (i, line) in lines.iter().enumerate() {
         canvas.text(x + 3, y + 2 + i as i32, line, WHITE);
@@ -685,6 +772,28 @@ mod tests {
         assert!(p.buy(&tea).is_ok());
         assert_eq!(p.inventory["mushroom_tea"], 4);
         assert_eq!(p.gp, 0);
+    }
+
+    #[test]
+    fn spending_points_applies_stats() {
+        let mut p = Player::default();
+        p.stat_points = 3;
+        let before = p.max_hp;
+        assert!(p.spend_point(0).is_ok());
+        assert_eq!(p.max_hp, before + 2);
+        assert_eq!(p.stat_points, 2);
+    }
+
+    #[test]
+    fn spending_the_last_point_completes_quest_01b() {
+        let mut p = Player::default();
+        p.stat_points = 1;
+        p.xp = 40;
+        let result = p.spend_point(2).unwrap();
+        assert!(p.quest_01b_done);
+        assert_eq!(p.xp, 90);
+        assert_eq!(p.atk, 6);
+        assert!(result.contains("Quest complete"));
     }
 
     #[test]

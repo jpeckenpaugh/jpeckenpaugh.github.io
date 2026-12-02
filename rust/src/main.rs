@@ -32,9 +32,9 @@ use battle::{draw_battle, draw_defeat_overlay, draw_victory_overlay, Battle, Pha
 use canvas::Canvas;
 use data::Data;
 use world::{
-    address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_shop, draw_street,
-    draw_title, draw_victory, menu_entries, near_door, near_home, near_roaming, near_shop, Dialog,
-    Player, SCREEN_H, SCREEN_W, SHOP_STOCK,
+    address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_levelup, draw_shop,
+    draw_street, draw_title, draw_victory, menu_entries, near_door, near_home, near_roaming,
+    near_shop, Dialog, Player, SCREEN_H, SCREEN_W, SHOP_STOCK,
 };
 
 enum AfterDialog {
@@ -54,6 +54,7 @@ enum State {
     Battle { battle: Battle },
     WeaponChoice { cursor: usize },
     Shop { cursor: usize, message: String },
+    LevelUp { cursor: usize, message: String },
     Journal,
     Victory { gp: i32, xp: i32 },
     Defeat,
@@ -107,6 +108,9 @@ fn main() -> std::io::Result<()> {
                     } else if battle.phase == Phase::Defeat {
                         draw_defeat_overlay(&mut canvas);
                     }
+                }
+                State::LevelUp { cursor, message } => {
+                    draw_levelup(&mut canvas, &data, &player, *cursor, message)
                 }
                 State::Shop { cursor, message } => {
                     draw_shop(&mut canvas, &data, &player, *cursor, message)
@@ -251,6 +255,9 @@ fn main() -> std::io::Result<()> {
                                 .filter(|q| !q.dialog.is_empty());
                             if let Some(q) = epilogue {
                                 player.epilogue_done = true;
+                                if !player.quest_01b_done && player.stat_points == 0 {
+                                    player.stat_points = 10;
+                                }
                                 let _ = player.write(&save_path);
                                 state = State::Dialog {
                                     dialog: Dialog::new("Mushy", &q.dialog.join("\n\n"), 60),
@@ -288,6 +295,12 @@ fn main() -> std::io::Result<()> {
                     }
                 }
                 KeyCode::Char('m') => state = State::Journal,
+                KeyCode::Char('p') => {
+                    state = State::LevelUp {
+                        cursor: 0,
+                        message: String::new(),
+                    }
+                }
                 KeyCode::Char('s') => {}
                 KeyCode::Char('q') | KeyCode::Esc => {
                     let _ = player.write(&save_path);
@@ -389,6 +402,23 @@ fn main() -> std::io::Result<()> {
                     state = State::Battle { battle };
                 }
                 KeyCode::Esc => state = State::Street,
+                _ => {}
+            },
+            State::LevelUp { cursor, message } => match key.code {
+                KeyCode::Up => *cursor = cursor.saturating_sub(1),
+                KeyCode::Down => {
+                    if *cursor + 1 < 4 {
+                        *cursor += 1;
+                    }
+                }
+                KeyCode::Enter | KeyCode::Char('a') => match player.spend_point(*cursor) {
+                    Ok(text) => {
+                        *message = text;
+                        let _ = player.write(&save_path);
+                    }
+                    Err(text) => *message = text,
+                },
+                KeyCode::Char('s') | KeyCode::Esc => state = State::Street,
                 _ => {}
             },
             State::Shop { cursor, message } => match key.code {
