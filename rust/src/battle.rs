@@ -577,6 +577,17 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
         );
     }
 
+    // Mushy stands on the party side. The sprite changes after fusion.
+    let form = if player.mushy_evolved {
+        "mushroom_teen"
+    } else {
+        "mushroom_baby"
+    };
+    if let Some(mushy) = data.opponent(form) {
+        let h = mushy.art.len() as i32;
+        canvas.sprite(6, 16 - h, &mushy.art, &mushy.mask, &data.colors, WHITE);
+    }
+
     // Left: commands + party status. Right: log. They do not overlap.
     let title = match battle.menu {
         Menu::Commands => player.name.clone(),

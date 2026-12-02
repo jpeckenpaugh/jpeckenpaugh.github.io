@@ -44,6 +44,10 @@ fight (`[ A / Investigate ]`).
 - Home at the west end: `A` rests to full HP/MP.
 - After quest 00, knocking again plays `island_01_quest_01a`'s follow-up
   dialog (the "Once upon a time..." thank-you scene) once, then a short summary.
+- Temple on Ave A (`[ A / Temple ]`): after 01c, fuses the three mushrooms
+  (quest 01d). Mushy becomes a Mushroom Teen: +6 max HP, +4 max MP, +80 XP,
+  a new battle sprite, and a stronger strike. Afterwards Ave B offers a
+  repeatable training fight (15 GP / 20 XP).
 - Shop on Ave A (`[ A / Shop ]`): consumables stack; gear is one-time and
   applies stats immediately (Cloth Robe, Iron Ring, Iron Sword, Wood Shield,
   Leather Armor). Prices and bonuses come from `items.json`.
@@ -81,10 +85,11 @@ fight (`[ A / Investigate ]`).
 cd rust && cargo test
 ```
 
-Eighteen tests cover the damage floor, target cycling (skipping dead enemies),
+Twenty tests cover the damage floor, target cycling (skipping dead enemies),
 MP costs, healing caps at max HP, item consumption, staff-gated spells, shop
 purchases (gear once, consumables stack, affordability), stat spending and
-01b completion, 01c recruitment (and no recruiting before the quest), Beba's heal, Mushy's persisted HP, battle
+01b completion, 01c recruitment (and no recruiting before the quest), 01d
+fusion gating and effects, Beba's heal, Mushy's persisted HP, battle
 termination/rewards, and that the encounter is driven by `quests.json`.
 The weapon choice itself is covered by the capture harness rather than a unit
 test, because it lives in the state machine.

@@ -34,7 +34,7 @@ use data::Data;
 use world::{
     address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_levelup, draw_shop,
     draw_street, draw_title, draw_victory, menu_entries, near_door, near_home, near_roaming,
-    near_shop, Dialog, Player, SCREEN_H, SCREEN_W, SHOP_STOCK,
+    near_shop, near_temple, Dialog, Player, SCREEN_H, SCREEN_W, SHOP_STOCK,
 };
 
 enum AfterDialog {
@@ -44,6 +44,7 @@ enum AfterDialog {
         tag: &'static str,
     },
     WeaponChoice,
+    Fuse,
     Done,
 }
 
@@ -128,7 +129,13 @@ fn main() -> std::io::Result<()> {
                 }
                 State::Victory { gp, xp } => {
                     draw_street(&mut canvas, &data, &player, false);
-                    let (title, summary) = if last_tag == "recruit" {
+                    let (title, summary) = if last_tag == "training" {
+                        (
+                            "Crows Routed",
+                            "The crows scatter. Mushy, now a teen, towers over the street."
+                                .to_string(),
+                        )
+                    } else if last_tag == "recruit" {
                         (
                             "Crows Routed",
                             format!(
@@ -241,6 +248,40 @@ fn main() -> std::io::Result<()> {
                             cursor: 0,
                             message: String::new(),
                         };
+                    } else if near_temple(player.x) {
+                        if player.quest_01d_done {
+                            state = State::Dialog {
+                                dialog: Dialog::new(
+                                    "Temple",
+                                    "The priestess smiles. \"Your little mushroom is already grown.\"",
+                                    60,
+                                ),
+                                after: AfterDialog::Done,
+                            };
+                        } else if !player.quest_01c_done {
+                            state = State::Dialog {
+                                dialog: Dialog::new(
+                                    "Temple",
+                                    "The priestess looks at Mushy. \"Bring two more of his kind and I can fuse them.\"",
+                                    60,
+                                ),
+                                after: AfterDialog::Done,
+                            };
+                        } else if let Some(q) = data.quest("island_01_quest_01d") {
+                            state = State::Dialog {
+                                dialog: Dialog::new(&q.title, &q.dialog.join("\n\n"), 60),
+                                after: AfterDialog::Fuse,
+                            };
+                        } else {
+                            state = State::Dialog {
+                                dialog: Dialog::new(
+                                    "Temple",
+                                    "The priestess raises her hands over the three mushrooms.",
+                                    60,
+                                ),
+                                after: AfterDialog::Fuse,
+                            };
+                        }
                     } else if near_door(player.x) {
                         let quest = data.quest("island_01_quest_00");
                         if !player.quest_done {
@@ -322,9 +363,15 @@ fn main() -> std::io::Result<()> {
                         }
                     } else if near_roaming(player.x)
                         && (!player.roaming_done
-                            || (player.quest_01c_started && !player.quest_01c_done))
+                            || (player.quest_01c_started && !player.quest_01c_done)
+                            || player.quest_01d_done)
                     {
-                        let (text, tag) = if player.roaming_done {
+                        let (text, tag) = if player.quest_01d_done {
+                            (
+                                "A flock of crows has returned to Ave B. Good practice for the evolved Mushy.",
+                                "training",
+                            )
+                        } else if player.roaming_done {
                             (
                                 "The crows are back, and they have brought friends. A mini mushroom watches from the bushes.",
                                 "recruit",
@@ -374,6 +421,8 @@ fn main() -> std::io::Result<()> {
                                     quest
                                         .map(|q| (q.reward_gp, q.reward_xp))
                                         .unwrap_or((25, 40))
+                                } else if *tag == "training" {
+                                    (15, 20)
                                 } else {
                                     (30, 50)
                                 };
@@ -384,6 +433,19 @@ fn main() -> std::io::Result<()> {
                                 state = State::Battle { battle };
                             }
                             AfterDialog::WeaponChoice => state = State::WeaponChoice { cursor: 0 },
+                            AfterDialog::Fuse => {
+                                let text = match player.fuse_mushrooms() {
+                                    Ok(text) => {
+                                        let _ = player.write(&save_path);
+                                        text
+                                    }
+                                    Err(text) => text,
+                                };
+                                state = State::Dialog {
+                                    dialog: Dialog::new("Fusion", &text, 60),
+                                    after: AfterDialog::Done,
+                                };
+                            }
                             AfterDialog::Done => state = State::Street,
                         }
                     } else {

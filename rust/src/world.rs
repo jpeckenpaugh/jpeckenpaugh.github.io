@@ -46,6 +46,10 @@ pub struct Player {
     pub quest_01c_started: bool,
     #[serde(default)]
     pub quest_01c_done: bool,
+    #[serde(default)]
+    pub quest_01d_done: bool,
+    #[serde(default)]
+    pub mushy_evolved: bool,
     /// Mini mushrooms recruited for quest 01c (0..=2).
     #[serde(default)]
     pub recruits: i32,
@@ -96,6 +100,8 @@ impl Default for Player {
             quest_01b_done: false,
             quest_01c_started: false,
             quest_01c_done: false,
+            quest_01d_done: false,
+            mushy_evolved: false,
             recruits: 0,
             weapon: String::new(),
             atk: 5,
@@ -219,6 +225,11 @@ pub fn near_shop(player_x: i32) -> bool {
     (player_x - 58).abs() <= 7
 }
 
+/// The temple on Ave A, where followers fuse.
+pub fn near_temple(player_x: i32) -> bool {
+    (player_x - 94).abs() <= 7
+}
+
 /// What the counter stocks. Ids refer to `items.json`.
 pub const SHOP_STOCK: [&str; 8] = [
     "mushroom_tea",
@@ -277,6 +288,27 @@ impl Player {
             }
         }
         self.recruits
+    }
+
+    /// Quest 01d: fuse the three mushrooms at the temple.
+    pub fn fuse_mushrooms(&mut self) -> Result<String, String> {
+        if self.quest_01d_done {
+            return Err("Mushy has already evolved.".into());
+        }
+        if !self.quest_01c_done {
+            return Err("Mushy needs two more mushrooms before fusing.".into());
+        }
+        self.quest_01d_done = true;
+        self.mushy_evolved = true;
+        self.mushy_max_hp += 6;
+        self.mushy_hp = self.mushy_max_hp;
+        self.mushy_max_mp += 4;
+        self.mushy_mp = self.mushy_max_mp;
+        self.xp += 80;
+        Ok(
+            "The three mushrooms fuse in a burst of spores. Mushy is now a Mushroom Teen! +80 XP"
+                .into(),
+        )
     }
 
     /// Buy one unit from the shop. Consumables stack; gear is one-time and
@@ -635,7 +667,12 @@ pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
         format!("GP       {}", player.gp),
         format!("XP       {}", player.xp),
         format!("Weapon   {}", weapon),
-        format!("Mushy    {}/{} HP", player.mushy_hp, player.mushy_max_hp),
+        format!(
+            "Mushy    {}/{} HP ({})",
+            player.mushy_hp,
+            player.mushy_max_hp,
+            if player.mushy_evolved { "Teen" } else { "Baby" }
+        ),
         format!("Points   {}", player.stat_points),
         format!("Shrooms  {}/2", player.recruits),
     ];
@@ -825,6 +862,28 @@ mod tests {
         assert_eq!(p.xp, 90);
         assert_eq!(p.atk, 6);
         assert!(result.contains("Quest complete"));
+    }
+
+    #[test]
+    fn fusion_requires_the_third_mushroom() {
+        let mut p = Player::default();
+        p.quest_01c_done = false;
+        assert!(p.fuse_mushrooms().is_err());
+        assert!(!p.mushy_evolved);
+    }
+
+    #[test]
+    fn fusion_evolves_mushy_and_grants_specs() {
+        let mut p = Player::default();
+        p.quest_01c_done = true;
+        let hp = p.mushy_max_hp;
+        let xp = p.xp;
+        assert!(p.fuse_mushrooms().is_ok());
+        assert!(p.mushy_evolved && p.quest_01d_done);
+        assert_eq!(p.mushy_max_hp, hp + 6);
+        assert_eq!(p.mushy_hp, p.mushy_max_hp);
+        assert_eq!(p.xp, xp + 80);
+        assert!(p.fuse_mushrooms().is_err(), "cannot fuse twice");
     }
 
     #[test]
