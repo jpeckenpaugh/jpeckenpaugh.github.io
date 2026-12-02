@@ -4,16 +4,35 @@
 //! The layout is deliberately non-overlapping. The deployed `ui_v08` version
 //! draws its 40-column log at x=60 and then draws the command box on top of it,
 //! which clips the log's first characters; this port keeps the panels adjacent.
+//!
+//! Turn flow:
+//!   Commands -> (Attack|Spells|Defend)
+//!   Spells   -> Magic Spark / Healing Touch
+//!   Targeting -> pick a living enemy (only when more than one is alive)
+//!   resolve  -> player, Mushy, enemies, win/lose check
 
 use crate::canvas::{Canvas, BLUE, BORDER, BRIGHT_GREEN, DIM, GREEN, RED, WHITE, YELLOW};
 use crate::data::Data;
 use crate::world::{panel, Player, SCREEN_H, SCREEN_W};
+
+pub const COMMANDS: [&str; 3] = ["Attack", "Spells", "Defend"];
+/// (name, MP cost, blurb)
+pub const SPELLS: [(&str, i32, &str); 2] = [
+    ("Magic Spark", 3, "6-8 damage"),
+    ("Healing Touch", 4, "restore 10 HP"),
+];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Phase {
     Player,
     Victory,
     Defeat,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Menu {
+    Commands,
+    Spells,
 }
 
 pub struct Enemy {
@@ -41,9 +60,13 @@ pub struct Battle {
     pub mushy_max_mp: i32,
     pub log: Vec<String>,
     pub cursor: usize,
+    pub menu: Menu,
+    pub targeting: bool,
+    pub target: usize,
     pub phase: Phase,
     pub reward_gp: i32,
     pub reward_xp: i32,
+    pending_action: usize,
     rng: Rng,
 }
 
@@ -115,11 +138,16 @@ impl Battle {
             mushy_max_mp: 10,
             log: Vec::new(),
             cursor: 0,
+            menu: Menu::Commands,
+            targeting: false,
+            target: 0,
             phase: Phase::Player,
             reward_gp: 25,
             reward_xp: 40,
+            pending_action: 0,
             rng: Rng(seed),
         };
+        b.target = b.first_alive().unwrap_or(0);
         let names: Vec<String> = b.enemies.iter().map(|e| e.name.clone()).collect();
         let arrival = template
             .as_ref()
@@ -137,8 +165,11 @@ impl Battle {
         b
     }
 
-    pub fn actions() -> [&'static str; 3] {
-        ["Attack", "Magic Spark", "Defend"]
+    pub fn actions(&self) -> &'static [&'static str] {
+        match self.menu {
+            Menu::Commands => &COMMANDS,
+            Menu::Spells => &["Magic Spark", "Healing Touch"],
+        }
     }
 
     fn push_log(&mut self, line: String) {
@@ -156,39 +187,142 @@ impl Battle {
         ((atk - def).max(0) / 2 + 1) + rng.range(bonus + 1) as i32
     }
 
-    /// Resolve the selected command, then the companions and enemies.
-    pub fn act(&mut self, action: usize, player: &mut Player) {
+    /// Up/down in the current menu (commands or spells).
+    pub fn move_cursor(&mut self, delta: i32) {
+        if self.targeting {
+            return;
+        }
+        let len = self.actions().len() as i32;
+        self.cursor = (self.cursor as i32 + delta).clamp(0, len - 1) as usize;
+    }
+
+    /// Left/right while targeting, wrapped to living enemies.
+    pub fn move_target(&mut self, delta: i32) {
+        if !self.targeting {
+            return;
+        }
+        let alive: Vec<usize> = self
+            .enemies
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.alive())
+            .map(|(i, _)| i)
+            .collect();
+        if alive.is_empty() {
+            return;
+        }
+        let pos = alive.iter().position(|&i| i == self.target).unwrap_or(0);
+        let next = (pos as i32 + delta).rem_euclid(alive.len() as i32) as usize;
+        self.target = alive[next];
+    }
+
+    /// Back/cancel: leave targeting, or leave the spell submenu.
+    pub fn cancel(&mut self) {
+        if self.targeting {
+            self.targeting = false;
+        } else if self.menu == Menu::Spells {
+            self.menu = Menu::Commands;
+            self.cursor = 0;
+        }
+    }
+
+    /// Confirm the highlighted command. Resolves a turn only when the choice is
+    /// complete (no pending target).
+    pub fn confirm(&mut self, player: &mut Player) {
         if self.phase != Phase::Player {
             return;
         }
+        if self.targeting {
+            self.targeting = false;
+            let (action, target) = (self.pending_action, self.target);
+            self.resolve(action, target, player);
+            return;
+        }
+        match self.menu {
+            Menu::Commands => match self.cursor {
+                0 => self.begin(0, player),
+                1 => {
+                    self.menu = Menu::Spells;
+                    self.cursor = 0;
+                }
+                _ => self.resolve(2, 0, player),
+            },
+            Menu::Spells => {
+                let (_, cost, _) = SPELLS[self.cursor];
+                if player.mp < cost {
+                    self.push_log("Not enough MP for that spell.".into());
+                    return;
+                }
+                let action = if self.cursor == 0 { 1 } else { 3 };
+                self.begin(action, player);
+            }
+        }
+    }
+
+    /// Attack/spells need a target when more than one enemy is alive.
+    fn begin(&mut self, action: usize, player: &mut Player) {
+        let alive = self.enemies.iter().filter(|e| e.alive()).count();
+        if alive > 1 {
+            self.targeting = true;
+            self.pending_action = action;
+            self.menu = Menu::Commands;
+            if !self
+                .enemies
+                .get(self.target)
+                .map(|e| e.alive())
+                .unwrap_or(false)
+            {
+                self.target = self.first_alive().unwrap_or(0);
+            }
+        } else {
+            let target = self.first_alive().unwrap_or(0);
+            self.resolve(action, target, player);
+        }
+    }
+
+    fn resolve(&mut self, action: usize, target: usize, player: &mut Player) {
         match action {
             0 => {
-                if let Some(i) = self.first_alive() {
-                    let dmg = Self::damage(5, self.enemies[i].defense, &mut self.rng, 1);
-                    self.enemies[i].hp -= dmg;
-                    let name = self.enemies[i].name.clone();
-                    self.push_log(format!("{} hits {} for {} damage.", player.name, name, dmg));
+                if let Some(enemy) = self.enemies.get_mut(target) {
+                    if enemy.alive() {
+                        let dmg = Self::damage(5, enemy.defense, &mut self.rng, 1);
+                        enemy.hp -= dmg;
+                        let name = enemy.name.clone();
+                        self.push_log(format!("{} hits {} for {} damage.", player.name, name, dmg));
+                    }
                 }
             }
             1 => {
-                if player.mp >= 3 {
-                    player.mp -= 3;
-                    if let Some(i) = self.first_alive() {
+                if player.mp < 3 {
+                    self.push_log("Not enough MP for Magic Spark.".into());
+                    return;
+                }
+                player.mp -= 3;
+                if let Some(enemy) = self.enemies.get_mut(target) {
+                    if enemy.alive() {
                         let dmg = 6 + self.rng.range(3) as i32;
-                        self.enemies[i].hp -= dmg;
-                        let name = self.enemies[i].name.clone();
+                        enemy.hp -= dmg;
+                        let name = enemy.name.clone();
                         self.push_log(format!(
                             "{} casts Magic Spark on {} for {} damage.",
                             player.name, name, dmg
                         ));
                     }
-                } else {
-                    self.push_log("Not enough MP for Magic Spark.".into());
-                    return;
                 }
             }
+            2 => self.push_log(format!("{} braces for impact.", player.name)),
             _ => {
-                self.push_log(format!("{} braces for impact.", player.name));
+                if player.mp < 4 {
+                    self.push_log("Not enough MP for Healing Touch.".into());
+                    return;
+                }
+                player.mp -= 4;
+                let healed = 10.min(player.max_hp - player.hp).max(0);
+                player.hp += healed;
+                self.push_log(format!(
+                    "{} casts Healing Touch and recovers {} HP.",
+                    player.name, healed
+                ));
             }
         }
 
@@ -218,6 +352,7 @@ impl Battle {
                 self.push_log(format!("{} reaches level {}!", player.name, player.level));
             }
             player.quest_done = true;
+            self.finish_turn();
             return;
         }
 
@@ -256,6 +391,14 @@ impl Battle {
             self.phase = Phase::Defeat;
             self.push_log("You fall to the ground...".into());
         }
+        self.finish_turn();
+    }
+
+    fn finish_turn(&mut self) {
+        self.targeting = false;
+        self.menu = Menu::Commands;
+        self.cursor = 0;
+        self.target = self.first_alive().unwrap_or(0);
     }
 }
 
@@ -285,7 +428,6 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     if let Some(tree) = data.obj("tree_large") {
         for (i, x) in [2, 30, 88].iter().enumerate() {
             let y = 7 + (i as i32 % 2) * 2;
-            // Keep the far-right tree out of the enemy nameplates.
             if *x + 12 < SCREEN_W {
                 canvas.sprite(*x, y, &tree.art, &tree.mask, &data.colors, GREEN);
             }
@@ -300,7 +442,8 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
         }
     }
 
-    // Enemies. Nameplate + HP bar above each sprite.
+    // Enemies. Nameplate + HP bar above each sprite; the selected target is
+    // marked with a caret and a brighter name.
     let slots = [(52, 12), (74, 13), (62, 14)];
     for (i, enemy) in battle.enemies.iter().enumerate() {
         if !enemy.alive() {
@@ -308,8 +451,13 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
         }
         let (x, y) = slots[i % slots.len()];
         canvas.sprite(x, y, &enemy.art, &enemy.mask, &data.colors, WHITE);
-        let label = format!("{} Lv{}", enemy.name, enemy.level);
-        canvas.text(x - 2, y - 4, &label, WHITE);
+        let selected = battle.targeting && i == battle.target;
+        let label = if selected {
+            format!(">{} Lv{}", enemy.name, enemy.level)
+        } else {
+            format!(" {} Lv{}", enemy.name, enemy.level)
+        };
+        canvas.text(x - 2, y - 4, &label, if selected { YELLOW } else { WHITE });
         canvas.text(x - 2, y - 3, "HP", RED);
         canvas.bar(x + 1, y - 3, 10, enemy.hp, enemy.max_hp, BRIGHT_GREEN);
         canvas.text(
@@ -321,7 +469,11 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     }
 
     // Left: commands + party status. Right: log. They do not overlap.
-    panel(canvas, 1, 16, 36, 12, &player.name, BORDER);
+    let title = match battle.menu {
+        Menu::Commands => player.name.clone(),
+        Menu::Spells => "Spells".to_string(),
+    };
+    panel(canvas, 1, 16, 36, 12, &title, BORDER);
     canvas.text(3, 17, "HP", RED);
     canvas.bar(6, 17, 12, player.hp, player.max_hp, BRIGHT_GREEN);
     canvas.text(19, 17, &format!("{}/{}", player.hp, player.max_hp), WHITE);
@@ -329,15 +481,39 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     canvas.bar(6, 18, 12, player.mp, player.max_mp, BLUE);
     canvas.text(19, 18, &format!("{}/{}", player.mp, player.max_mp), WHITE);
 
-    for (i, action) in Battle::actions().iter().enumerate() {
-        let y = 20 + i as i32;
-        let label = format!("[ {} ]", action);
-        if i == battle.cursor {
-            canvas.text(3, y, &label, YELLOW);
-        } else {
-            canvas.text(3, y, &format!("  {}  ", action), WHITE);
+    if battle.menu == Menu::Commands {
+        for (i, action) in COMMANDS.iter().enumerate() {
+            let y = 20 + i as i32;
+            if i == battle.cursor {
+                canvas.text(3, y, &format!("[ {} ]", action), YELLOW);
+            } else {
+                canvas.text(3, y, &format!("  {}  ", action), WHITE);
+            }
+        }
+    } else {
+        for (i, (name, cost, blurb)) in SPELLS.iter().enumerate() {
+            let y = 20 + i as i32 * 2;
+            let affordable = player.mp >= *cost;
+            let text = format!("{}  {} MP", name, cost);
+            if i == battle.cursor {
+                canvas.text(
+                    3,
+                    y,
+                    &format!("[ {} ]", text),
+                    if affordable { YELLOW } else { DIM },
+                );
+            } else {
+                canvas.text(
+                    3,
+                    y,
+                    &format!("  {}  ", text),
+                    if affordable { WHITE } else { DIM },
+                );
+            }
+            canvas.text(5, y + 1, blurb, DIM);
         }
     }
+
     // Mushy status tucks under the commands.
     canvas.text(3, 24, "Mushy", (220, 160, 150));
     canvas.bar(
@@ -356,7 +532,15 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     );
     canvas.text(3, 25, "MP", BLUE);
     canvas.bar(6, 25, 10, battle.mushy_mp, battle.mushy_max_mp, BLUE);
-    canvas.text(3, 26, "[ A / Confirm ]  S / Back", DIM);
+
+    let hint = if battle.targeting {
+        "←/→ target  A ok  S back"
+    } else if battle.menu == Menu::Spells {
+        "A cast   S back"
+    } else {
+        "A confirm   S back"
+    };
+    canvas.text(3, 26, hint, DIM);
 
     panel(canvas, 38, 16, 61, 12, "Battle Log", (150, 150, 190));
     let mut y = 17;
@@ -396,4 +580,84 @@ pub fn draw_defeat_overlay(canvas: &mut Canvas) {
     canvas.text_center(y + 2, "The crows leave you in the grass.", WHITE);
     canvas.text_center(y + 4, "You wake up back on the street.", DIM);
     canvas.text_center(y + h - 2, "[ A / Return ]", DIM);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_player() -> Player {
+        Player::default()
+    }
+
+    #[test]
+    fn damage_is_never_zero() {
+        let mut rng = Rng(1);
+        for atk in 1..20 {
+            for def in 0..30 {
+                let d = Battle::damage(atk, def, &mut rng, 1);
+                assert!(d >= 1, "damage floor broke for atk={atk} def={def}");
+                assert!(d <= 25, "damage blew up for atk={atk} def={def}: {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn target_cycling_skips_dead_enemies() {
+        let data = Data::load().expect("assets");
+        let mut b = Battle::new(&data, 3);
+        b.enemies[1].hp = 0;
+        b.targeting = true;
+        b.target = 0;
+        b.move_target(1);
+        assert_eq!(b.target, 2, "dead enemy should be skipped");
+        b.move_target(1);
+        assert_eq!(b.target, 0, "targeting wraps");
+        b.move_target(-1);
+        assert_eq!(b.target, 2, "wraps backwards");
+    }
+
+    #[test]
+    fn battle_terminates_and_rewards() {
+        let data = Data::load().expect("assets");
+        let mut player = test_player();
+        let mut b = Battle::new(&data, 2);
+        let mut turns = 0;
+        while b.phase == Phase::Player && turns < 200 {
+            b.confirm(&mut player);
+            turns += 1;
+        }
+        assert!(turns < 200, "battle did not terminate");
+        match b.phase {
+            Phase::Victory => assert!(player.quest_done && player.xp > 0 && player.gp > 100),
+            Phase::Defeat => assert_eq!(player.hp, 0),
+            Phase::Player => panic!("unreachable"),
+        }
+    }
+
+    #[test]
+    fn spell_menu_costs_mp() {
+        let data = Data::load().expect("assets");
+        let mut player = test_player();
+        let mut b = Battle::new(&data, 1);
+        player.mp = 10;
+        b.menu = Menu::Spells;
+        b.cursor = 0;
+        b.confirm(&mut player);
+        assert_eq!(player.mp, 7, "Magic Spark costs 3 MP");
+    }
+
+    #[test]
+    fn healing_caps_at_max_hp() {
+        let data = Data::load().expect("assets");
+        let mut player = test_player();
+        let mut b = Battle::new(&data, 1);
+        player.hp = 18;
+        player.mp = 10;
+        b.menu = Menu::Spells;
+        b.cursor = 1;
+        b.confirm(&mut player);
+        assert!(player.hp <= player.max_hp);
+        assert_eq!(player.mp, 6, "Healing Touch costs 4 MP");
+    }
 }

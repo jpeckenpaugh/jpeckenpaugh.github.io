@@ -215,16 +215,13 @@ fn main() -> std::io::Result<()> {
                 _ => {}
             },
             State::Battle { battle } => match key.code {
-                KeyCode::Up | KeyCode::Char('w') => battle.cursor = battle.cursor.saturating_sub(1),
-                KeyCode::Down | KeyCode::Char('s') => {
-                    if battle.cursor + 1 < Battle::actions().len() {
-                        battle.cursor += 1;
-                    }
-                }
+                KeyCode::Up => battle.move_cursor(-1),
+                KeyCode::Down => battle.move_cursor(1),
+                KeyCode::Left | KeyCode::Char('h') => battle.move_target(-1),
+                KeyCode::Right | KeyCode::Char('l') => battle.move_target(1),
                 KeyCode::Enter | KeyCode::Char('a') => {
                     if battle.phase == Phase::Player {
-                        let action = battle.cursor;
-                        battle.act(action, &mut player);
+                        battle.confirm(&mut player);
                         if battle.phase == Phase::Victory {
                             let gp = battle.reward_gp;
                             let xp = battle.reward_xp;
@@ -235,7 +232,7 @@ fn main() -> std::io::Result<()> {
                         }
                     }
                 }
-                KeyCode::Esc => state = State::Street,
+                KeyCode::Char('s') | KeyCode::Esc => battle.cancel(),
                 _ => {}
             },
             State::Victory { .. } => {

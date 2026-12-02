@@ -21,8 +21,9 @@ cargo run --manifest-path rust/Cargo.toml
 | --- | --- |
 | `←` / `→` or `H` / `L` | Walk the street (camera follows) |
 | `A` / `Enter` | Confirm, talk, advance dialog, attack |
-| `S` | Back / skip dialog page |
+| `S` | Back / skip dialog page / cancel targeting |
 | `↑` / `↓` | Menu and battle command selection |
+| `←` / `→` | Pick a battle target when several enemies live |
 | `Q` / `Esc` | Quit (writes the save) |
 
 Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
@@ -35,11 +36,21 @@ Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
   Mushy, address readout (`#N Ave A` / `Ave B`), HUD, and camera clamping.
 - Dialog box with word wrapping and paging.
 - Battle (`src/battle.rs`): two Baby Crows from `opponents.json`, Attack /
-  Magic Spark / Defend, Mushy as an ally, shared log, HP/MP bars, XP/GP rewards,
-  level-up, defeat/retry.
+  Spells / Defend, target selection when multiple enemies live, a spell
+  submenu (Magic Spark, Healing Touch), Mushy as an ally, shared log, HP/MP
+  bars, XP/GP rewards, level-up, defeat/retry.
 - Save/continue to `saves/rust-slot1.json` (same field shape as `Player` in the
   Python game).
 - Title screen using the `lokarta_logo` and `cloud_small_*` objects.
+
+## Tests
+
+```sh
+cd rust && cargo test
+```
+
+Five tests cover the damage floor, target cycling (skipping dead enemies),
+MP costs, healing caps at max HP, and battle termination/rewards.
 
 ## Deliberate differences from the Python build
 
