@@ -2,7 +2,8 @@
 
 A playable Rust port of the `world_story_v01` idea: title → street → knock on
 Mushy's door → dialog → baby-crow battle → reward → save/continue. It reads the
-game's existing JSON assets (`legacy/data/*.json`) rather than re-inventing them.
+game's existing JSON assets (`docs/data`, falling back to `legacy/data`) rather
+than re-inventing them.
 
 ```sh
 cd rust
@@ -34,11 +35,14 @@ Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
   bars, and a single-frame serializer.
 - Street scene (`src/world.rs`): houses, trees, clouds, grass, a road, player,
   Mushy, address readout (`#N Ave A` / `Ave B`), HUD, and camera clamping.
+- Quest 00 is data-driven: title, six dialog entries, the opponent and its
+  count come from `quests.json` (`island_01_quest_00`), not hardcoded strings.
 - Dialog box with word wrapping and paging.
 - Battle (`src/battle.rs`): two Baby Crows from `opponents.json`, Attack /
   Spells / Defend, target selection when multiple enemies live, a spell
-  submenu (Magic Spark, Healing Touch), Mushy as an ally, shared log, HP/MP
-  bars, XP/GP rewards, level-up, defeat/retry.
+  submenu (Magic Spark, Healing Touch), an Items menu (Herbal Tea, Mushroom
+  Tea from `items.json`), Flee, Mushy as an ally, shared log, HP/MP bars,
+  XP/GP rewards, level-up, defeat/retry.
 - Save/continue to `saves/rust-slot1.json` (same field shape as `Player` in the
   Python game).
 - Title screen using the `lokarta_logo` and `cloud_small_*` objects.
@@ -49,8 +53,9 @@ Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
 cd rust && cargo test
 ```
 
-Five tests cover the damage floor, target cycling (skipping dead enemies),
-MP costs, healing caps at max HP, and battle termination/rewards.
+Seven tests cover the damage floor, target cycling (skipping dead enemies),
+MP costs, healing caps at max HP, item consumption, battle termination/
+rewards, and that the encounter is driven by `quests.json`.
 
 ## Deliberate differences from the Python build
 
@@ -72,7 +77,7 @@ without platform assumptions, so they can move behind a `Platform` trait (and
 
 ## Known gaps
 
-- Reads `legacy/data/`; repoint to `docs/data/` before `legacy/` is deleted.
-- One quest, one encounter, one map slice.
+- One quest, one encounter, one map slice. The quest's trial is a single crow;
+  target selection triggers on multi-enemy trials.
 - No audio.
 - No WASM/browser target yet.

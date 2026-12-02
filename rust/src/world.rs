@@ -4,6 +4,8 @@
 //! houses, trees, a road, an address readout, and Mushy standing outside a door.
 //! It is a slice, not a reimplementation: enough world to prove the port.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::canvas::{Canvas, BORDER, BRIGHT_GREEN, BROWN, CYAN, DIM, GREEN, RED, WHITE, YELLOW};
@@ -31,6 +33,9 @@ pub struct Player {
     pub xp: i32,
     pub level: i32,
     pub quest_done: bool,
+    /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
+    #[serde(default)]
+    pub inventory: BTreeMap<String, i32>,
 }
 
 impl Default for Player {
@@ -46,6 +51,10 @@ impl Default for Player {
             xp: 0,
             level: 1,
             quest_done: false,
+            inventory: BTreeMap::from([
+                ("mushroom_tea".to_string(), 2),
+                ("herbal_tea".to_string(), 1),
+            ]),
         }
     }
 }
@@ -149,7 +158,7 @@ fn draw_mushy(canvas: &mut Canvas, x: i32, y: i32) {
 }
 
 /// Draw the whole street. `camera` is derived from the player.
-pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player) {
+pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_prompt: bool) {
     canvas.clear();
     let camera = (player.x - 40).clamp(0, WORLD_W - SCREEN_W);
 
@@ -250,7 +259,7 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player) {
     // Address readout, the way `travel_v01` shows it.
     let addr = format!("[ {} ]", address(player.x));
     canvas.text_center(0, &addr, YELLOW);
-    if near_door(player.x) {
+    if show_prompt && near_door(player.x) {
         canvas.text_center(27, "[ A / Knock ]", BRIGHT_GREEN);
     }
 

@@ -6,16 +6,17 @@
 //! which clips the log's first characters; this port keeps the panels adjacent.
 //!
 //! Turn flow:
-//!   Commands -> (Attack|Spells|Defend)
+//!   Commands -> Attack | Spells | Items | Defend | Flee
 //!   Spells   -> Magic Spark / Healing Touch
-//!   Targeting -> pick a living enemy (only when more than one is alive)
+//!   Items    -> healing items the player is carrying
+//!   Targeting-> pick a living enemy (only when more than one is alive)
 //!   resolve  -> player, Mushy, enemies, win/lose check
 
 use crate::canvas::{Canvas, BLUE, BORDER, BRIGHT_GREEN, DIM, GREEN, RED, WHITE, YELLOW};
-use crate::data::Data;
+use crate::data::{Data, ItemDef};
 use crate::world::{panel, Player, SCREEN_H, SCREEN_W};
 
-pub const COMMANDS: [&str; 3] = ["Attack", "Spells", "Defend"];
+pub const COMMANDS: [&str; 5] = ["Attack", "Spells", "Items", "Defend", "Flee"];
 /// (name, MP cost, blurb)
 pub const SPELLS: [(&str, i32, &str); 2] = [
     ("Magic Spark", 3, "6-8 damage"),
@@ -27,12 +28,14 @@ pub enum Phase {
     Player,
     Victory,
     Defeat,
+    Fled,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Menu {
     Commands,
     Spells,
+    Items,
 }
 
 pub struct Enemy {
@@ -66,6 +69,7 @@ pub struct Battle {
     pub phase: Phase,
     pub reward_gp: i32,
     pub reward_xp: i32,
+    pub item_defs: Vec<ItemDef>,
     pending_action: usize,
     rng: Rng,
 }
@@ -90,8 +94,8 @@ impl Rng {
 }
 
 impl Battle {
-    pub fn new(data: &Data, count: usize) -> Self {
-        let template = data.opponent("baby_crow").cloned();
+    pub fn new(data: &Data, opponent_id: &str, count: usize, player: &Player) -> Self {
+        let template = data.opponent(opponent_id).cloned();
         let mut enemies = Vec::new();
         for _ in 0..count.max(1) {
             let (name, lvl, hp, atk, def, art, mask) = match &template {
@@ -130,6 +134,12 @@ impl Battle {
             .map(|d| d.as_nanos() as u64)
             .unwrap_or(0x1234_5678)
             | 1;
+        let mut item_defs: Vec<ItemDef> = player
+            .inventory
+            .keys()
+            .filter_map(|id| data.item(id).cloned())
+            .collect();
+        item_defs.sort_by(|a, b| a.name.cmp(&b.name));
         let mut b = Battle {
             enemies,
             mushy_hp: 20,
@@ -144,6 +154,7 @@ impl Battle {
             phase: Phase::Player,
             reward_gp: 25,
             reward_xp: 40,
+            item_defs,
             pending_action: 0,
             rng: Rng(seed),
         };
@@ -165,10 +176,11 @@ impl Battle {
         b
     }
 
-    pub fn actions(&self) -> &'static [&'static str] {
+    pub fn menu_len(&self) -> usize {
         match self.menu {
-            Menu::Commands => &COMMANDS,
-            Menu::Spells => &["Magic Spark", "Healing Touch"],
+            Menu::Commands => COMMANDS.len(),
+            Menu::Spells => SPELLS.len(),
+            Menu::Items => self.item_defs.len().max(1),
         }
     }
 
@@ -187,12 +199,12 @@ impl Battle {
         ((atk - def).max(0) / 2 + 1) + rng.range(bonus + 1) as i32
     }
 
-    /// Up/down in the current menu (commands or spells).
+    /// Up/down in the current menu (commands, spells, or items).
     pub fn move_cursor(&mut self, delta: i32) {
         if self.targeting {
             return;
         }
-        let len = self.actions().len() as i32;
+        let len = self.menu_len() as i32;
         self.cursor = (self.cursor as i32 + delta).clamp(0, len - 1) as usize;
     }
 
@@ -216,17 +228,17 @@ impl Battle {
         self.target = alive[next];
     }
 
-    /// Back/cancel: leave targeting, or leave the spell submenu.
+    /// Back/cancel: leave targeting, or back out of a submenu.
     pub fn cancel(&mut self) {
         if self.targeting {
             self.targeting = false;
-        } else if self.menu == Menu::Spells {
+        } else if self.menu != Menu::Commands {
             self.menu = Menu::Commands;
             self.cursor = 0;
         }
     }
 
-    /// Confirm the highlighted command. Resolves a turn only when the choice is
+    /// Confirm the highlighted entry. Resolves a turn only when the choice is
     /// complete (no pending target).
     pub fn confirm(&mut self, player: &mut Player) {
         if self.phase != Phase::Player {
@@ -245,7 +257,12 @@ impl Battle {
                     self.menu = Menu::Spells;
                     self.cursor = 0;
                 }
-                _ => self.resolve(2, 0, player),
+                2 => {
+                    self.menu = Menu::Items;
+                    self.cursor = 0;
+                }
+                3 => self.resolve(2, 0, player),
+                _ => self.try_flee(player),
             },
             Menu::Spells => {
                 let (_, cost, _) = SPELLS[self.cursor];
@@ -255,6 +272,10 @@ impl Battle {
                 }
                 let action = if self.cursor == 0 { 1 } else { 3 };
                 self.begin(action, player);
+            }
+            Menu::Items => {
+                let idx = self.cursor;
+                self.use_item(idx, player);
             }
         }
     }
@@ -277,6 +298,41 @@ impl Battle {
         } else {
             let target = self.first_alive().unwrap_or(0);
             self.resolve(action, target, player);
+        }
+    }
+
+    fn use_item(&mut self, idx: usize, player: &mut Player) {
+        let Some(def) = self.item_defs.get(idx).cloned() else {
+            return;
+        };
+        let qty = player.inventory.get(&def.id).copied().unwrap_or(0);
+        if qty <= 0 {
+            self.push_log(format!("No {} left.", def.name));
+            return;
+        }
+        if let Some(slot) = player.inventory.get_mut(&def.id) {
+            *slot -= 1;
+        }
+        let hp = def.hp.min(player.max_hp - player.hp).max(0);
+        let mp = def.mp.min(player.max_mp - player.mp).max(0);
+        player.hp += hp;
+        player.mp += mp;
+        self.push_log(format!(
+            "{} drinks {}. +{} HP, +{} MP.",
+            player.name, def.name, hp, mp
+        ));
+        self.menu = Menu::Commands;
+        self.after_player(player);
+    }
+
+    fn try_flee(&mut self, player: &mut Player) {
+        if self.rng.range(100) < 50 {
+            self.phase = Phase::Fled;
+            self.push_log("You slip away into the trees.".into());
+            self.finish_turn();
+        } else {
+            self.push_log("You couldn't get away!".into());
+            self.after_player(player);
         }
     }
 
@@ -325,8 +381,11 @@ impl Battle {
                 ));
             }
         }
+        self.after_player(player);
+    }
 
-        // Mushy takes a swing at a living enemy.
+    /// Mushy's turn, then the enemies'. Shared by every completed action.
+    fn after_player(&mut self, player: &mut Player) {
         if let Some(i) = self.first_alive() {
             let dmg = Self::damage(6, self.enemies[i].defense, &mut self.rng, 1);
             self.enemies[i].hp -= dmg;
@@ -402,6 +461,16 @@ impl Battle {
     }
 }
 
+fn truncate(text: &str, width: usize) -> String {
+    if text.chars().count() <= width {
+        text.to_string()
+    } else {
+        let mut out: String = text.chars().take(width.saturating_sub(1)).collect();
+        out.push('…');
+        out
+    }
+}
+
 fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut line = String::new();
@@ -472,6 +541,7 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     let title = match battle.menu {
         Menu::Commands => player.name.clone(),
         Menu::Spells => "Spells".to_string(),
+        Menu::Items => "Items".to_string(),
     };
     panel(canvas, 1, 16, 36, 12, &title, BORDER);
     canvas.text(3, 17, "HP", RED);
@@ -481,36 +551,65 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     canvas.bar(6, 18, 12, player.mp, player.max_mp, BLUE);
     canvas.text(19, 18, &format!("{}/{}", player.mp, player.max_mp), WHITE);
 
-    if battle.menu == Menu::Commands {
-        for (i, action) in COMMANDS.iter().enumerate() {
-            let y = 20 + i as i32;
-            if i == battle.cursor {
-                canvas.text(3, y, &format!("[ {} ]", action), YELLOW);
-            } else {
-                canvas.text(3, y, &format!("  {}  ", action), WHITE);
+    match battle.menu {
+        Menu::Commands => {
+            for (i, action) in COMMANDS.iter().enumerate() {
+                let y = 19 + i as i32;
+                if i == battle.cursor {
+                    canvas.text(3, y, &format!("[ {} ]", action), YELLOW);
+                } else {
+                    canvas.text(3, y, &format!("  {}  ", action), WHITE);
+                }
             }
         }
-    } else {
-        for (i, (name, cost, blurb)) in SPELLS.iter().enumerate() {
-            let y = 20 + i as i32 * 2;
-            let affordable = player.mp >= *cost;
-            let text = format!("{}  {} MP", name, cost);
-            if i == battle.cursor {
-                canvas.text(
-                    3,
-                    y,
-                    &format!("[ {} ]", text),
-                    if affordable { YELLOW } else { DIM },
-                );
-            } else {
-                canvas.text(
-                    3,
-                    y,
-                    &format!("  {}  ", text),
-                    if affordable { WHITE } else { DIM },
-                );
+        Menu::Spells => {
+            for (i, (name, cost, blurb)) in SPELLS.iter().enumerate() {
+                let y = 19 + i as i32 * 2;
+                let affordable = player.mp >= *cost;
+                let text = format!("{}  {} MP", name, cost);
+                if i == battle.cursor {
+                    canvas.text(
+                        3,
+                        y,
+                        &format!("[ {} ]", text),
+                        if affordable { YELLOW } else { DIM },
+                    );
+                } else {
+                    canvas.text(
+                        3,
+                        y,
+                        &format!("  {}  ", text),
+                        if affordable { WHITE } else { DIM },
+                    );
+                }
+                canvas.text(5, y + 1, blurb, DIM);
             }
-            canvas.text(5, y + 1, blurb, DIM);
+        }
+        Menu::Items => {
+            if battle.item_defs.is_empty() {
+                canvas.text(3, 19, "  (no items)  ", DIM);
+            }
+            for (i, def) in battle.item_defs.iter().enumerate() {
+                let y = 19 + i as i32 * 2;
+                let qty = player.inventory.get(&def.id).copied().unwrap_or(0);
+                let text = format!("{} x{}", def.name, qty);
+                if i == battle.cursor {
+                    canvas.text(
+                        3,
+                        y,
+                        &format!("[ {} ]", text),
+                        if qty > 0 { YELLOW } else { DIM },
+                    );
+                } else {
+                    canvas.text(
+                        3,
+                        y,
+                        &format!("  {}  ", text),
+                        if qty > 0 { WHITE } else { DIM },
+                    );
+                }
+                canvas.text(5, y + 1, &truncate(&def.desc, 29), DIM);
+            }
         }
     }
 
@@ -535,10 +634,10 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
 
     let hint = if battle.targeting {
         "←/→ target  A ok  S back"
-    } else if battle.menu == Menu::Spells {
-        "A cast   S back"
-    } else {
+    } else if battle.menu == Menu::Commands {
         "A confirm   S back"
+    } else {
+        "A use   S back"
     };
     canvas.text(3, 26, hint, DIM);
 
@@ -585,9 +684,13 @@ pub fn draw_defeat_overlay(canvas: &mut Canvas) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::Data;
 
-    fn test_player() -> Player {
-        Player::default()
+    fn setup(count: usize) -> (Data, Player, Battle) {
+        let data = Data::load().expect("assets");
+        let player = Player::default();
+        let battle = Battle::new(&data, "baby_crow", count, &player);
+        (data, player, battle)
     }
 
     #[test]
@@ -604,8 +707,7 @@ mod tests {
 
     #[test]
     fn target_cycling_skips_dead_enemies() {
-        let data = Data::load().expect("assets");
-        let mut b = Battle::new(&data, 3);
+        let (_data, _player, mut b) = setup(3);
         b.enemies[1].hp = 0;
         b.targeting = true;
         b.target = 0;
@@ -619,9 +721,7 @@ mod tests {
 
     #[test]
     fn battle_terminates_and_rewards() {
-        let data = Data::load().expect("assets");
-        let mut player = test_player();
-        let mut b = Battle::new(&data, 2);
+        let (_data, mut player, mut b) = setup(2);
         let mut turns = 0;
         while b.phase == Phase::Player && turns < 200 {
             b.confirm(&mut player);
@@ -631,15 +731,14 @@ mod tests {
         match b.phase {
             Phase::Victory => assert!(player.quest_done && player.xp > 0 && player.gp > 100),
             Phase::Defeat => assert_eq!(player.hp, 0),
+            Phase::Fled => {}
             Phase::Player => panic!("unreachable"),
         }
     }
 
     #[test]
     fn spell_menu_costs_mp() {
-        let data = Data::load().expect("assets");
-        let mut player = test_player();
-        let mut b = Battle::new(&data, 1);
+        let (_data, mut player, mut b) = setup(1);
         player.mp = 10;
         b.menu = Menu::Spells;
         b.cursor = 0;
@@ -649,9 +748,7 @@ mod tests {
 
     #[test]
     fn healing_caps_at_max_hp() {
-        let data = Data::load().expect("assets");
-        let mut player = test_player();
-        let mut b = Battle::new(&data, 1);
+        let (_data, mut player, mut b) = setup(1);
         player.hp = 18;
         player.mp = 10;
         b.menu = Menu::Spells;
@@ -659,5 +756,34 @@ mod tests {
         b.confirm(&mut player);
         assert!(player.hp <= player.max_hp);
         assert_eq!(player.mp, 6, "Healing Touch costs 4 MP");
+    }
+
+    #[test]
+    fn items_are_consumed_and_heal() {
+        let (_data, mut player, mut b) = setup(1);
+        player.hp = 10;
+        let tea = b
+            .item_defs
+            .iter()
+            .position(|d| d.id == "mushroom_tea")
+            .expect("mushroom tea loaded from items.json");
+        let before = player.inventory["mushroom_tea"];
+        b.menu = Menu::Items;
+        b.cursor = tea;
+        b.confirm(&mut player);
+        assert_eq!(player.inventory["mushroom_tea"], before - 1);
+        assert!(
+            b.log.iter().any(|l| l.contains("drinks Mushroom Tea")),
+            "the item use should be logged"
+        );
+    }
+
+    #[test]
+    fn quest_data_drives_the_encounter() {
+        let data = Data::load().expect("assets");
+        let q = data.quest("island_01_quest_00").expect("quest 00");
+        assert_eq!(q.title, "A Crow and a Mushroom");
+        assert_eq!(q.opponent, "baby_crow");
+        assert!(q.dialog.len() >= 4);
     }
 }

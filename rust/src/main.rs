@@ -85,9 +85,9 @@ fn main() -> std::io::Result<()> {
         if dirty {
             match &state {
                 State::Title { selection } => draw_title(&mut canvas, &data, has_save, *selection),
-                State::Street => draw_street(&mut canvas, &data, &player),
+                State::Street => draw_street(&mut canvas, &data, &player, true),
                 State::Dialog { dialog, .. } => {
-                    draw_street(&mut canvas, &data, &player);
+                    draw_street(&mut canvas, &data, &player, false);
                     draw_dialog(&mut canvas, dialog);
                 }
                 State::Battle { battle } => {
@@ -99,11 +99,19 @@ fn main() -> std::io::Result<()> {
                     }
                 }
                 State::Victory { gp, xp } => {
-                    draw_street(&mut canvas, &data, &player);
-                    draw_victory(&mut canvas, "Quest Complete", &format!("The crows are gone. Mushy presses {} GP into your hand and you pocket {} XP.", gp, xp));
+                    draw_street(&mut canvas, &data, &player, false);
+                    let summary = data
+                        .quest("island_01_quest_00")
+                        .map(|q| q.summary_complete.clone())
+                        .unwrap_or_else(|| "Quest complete.".to_string());
+                    draw_victory(
+                        &mut canvas,
+                        "Quest Complete",
+                        &format!("{}  +{} GP  +{} XP", summary, gp, xp),
+                    );
                 }
                 State::Defeat => {
-                    draw_street(&mut canvas, &data, &player);
+                    draw_street(&mut canvas, &data, &player, false);
                     draw_game_over(&mut canvas, "You wake up on the cobbles.");
                 }
             }
@@ -145,7 +153,7 @@ fn main() -> std::io::Result<()> {
                         "New Game" => {
                             player = Player::default();
                             let _ = player.write(&save_path);
-                            let zh = format!("#{} Ave A", 1 + (130 - 30) / 14);
+                            let zh = address(130);
                             let text = format!(
                                 "You step onto Main Street with 100 GP and a name: {}. The crows have been raiding the avenue. Mushy is waiting at {}.",
                                 player.name, zh
@@ -169,21 +177,32 @@ fn main() -> std::io::Result<()> {
                     player.x = (player.x + 4).min(238);
                 }
                 KeyCode::Enter | KeyCode::Char('a') => {
-                    if near_door(player.x) && !player.quest_done {
-                        let text = format!(
-                            "You knock on {}. Mushy opens the door around the vials cooling in the window. \"Hey you! Crow war is on. I could use a kind human with a magic staff.\"\n\nMushy presses the Mycostaff into your hands. \"Magic Spark. Three charges. Make them count.\"",
-                            address(130)
-                        );
-                        state = State::Dialog {
-                            dialog: Dialog::new("Mushy", &text, 60),
-                            after: AfterDialog::StartBattle,
-                        };
-                    } else if near_door(player.x) {
-                        let text = "Mushy leans out of the window. \"The crows are gone. For now. Come back when you have a few levels.\"";
-                        state = State::Dialog {
-                            dialog: Dialog::new("Mushy", text, 60),
-                            after: AfterDialog::Done,
-                        };
+                    if near_door(player.x) {
+                        let quest = data.quest("island_01_quest_00");
+                        if !player.quest_done {
+                            let title = quest
+                                .map(|q| q.title.clone())
+                                .unwrap_or_else(|| "Mushy".to_string());
+                            let body = quest
+                                .map(|q| q.dialog.join("\n\n"))
+                                .filter(|t| !t.is_empty())
+                                .unwrap_or_else(|| {
+                                    format!("You knock on {}. Mushy opens the door.", address(130))
+                                });
+                            state = State::Dialog {
+                                dialog: Dialog::new(&title, &body, 60),
+                                after: AfterDialog::StartBattle,
+                            };
+                        } else {
+                            let summary = quest
+                                .map(|q| q.summary_complete.clone())
+                                .unwrap_or_else(|| "Quest complete.".to_string());
+                            let text = format!("Mushy leans out of the window. \"{}\"", summary);
+                            state = State::Dialog {
+                                dialog: Dialog::new("Mushy", &text, 60),
+                                after: AfterDialog::Done,
+                            };
+                        }
                     }
                 }
                 KeyCode::Char('s') => {}
@@ -198,9 +217,15 @@ fn main() -> std::io::Result<()> {
                     if dialog.at_end() {
                         match after {
                             AfterDialog::StartBattle => {
-                                state = State::Battle {
-                                    battle: Battle::new(&data, 2),
-                                };
+                                let quest = data.quest("island_01_quest_00");
+                                let opponent = quest
+                                    .map(|q| q.opponent.clone())
+                                    .unwrap_or_else(|| "baby_crow".to_string());
+                                let count = quest.map(|q| q.count).unwrap_or(1);
+                                let mut battle = Battle::new(&data, &opponent, count, &player);
+                                battle.reward_gp = quest.map(|q| q.reward_gp).unwrap_or(25);
+                                battle.reward_xp = quest.map(|q| q.reward_xp).unwrap_or(40);
+                                state = State::Battle { battle };
                             }
                             AfterDialog::Done => state = State::Street,
                         }
@@ -229,6 +254,9 @@ fn main() -> std::io::Result<()> {
                             state = State::Victory { gp, xp };
                         } else if battle.phase == Phase::Defeat {
                             state = State::Defeat;
+                        } else if battle.phase == Phase::Fled {
+                            let _ = player.write(&save_path);
+                            state = State::Street;
                         }
                     }
                 }
