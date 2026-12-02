@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lokarta — Python vs Rust</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: #0a0b0c; color: #d8d2c4;
+    font: 14px/1.5 "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  a { color: #7f9fe8; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .5px; }
+  h2 { font-size: 16px; margin: 0; color: #e8c86a; }
+  p { margin: 6px 0; color: #b9b3a6; }
+  .top { max-width: 1500px; margin: 0 auto 22px; }
+  .top .links { margin-top: 10px; }
+  .grid { max-width: 1500px; margin: 0 auto; display: grid; gap: 22px; }
+  .card {
+    border: 1px solid #2a2f36; border-radius: 10px; padding: 16px;
+    background: #101216;
+  }
+  .card header { margin-bottom: 12px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  figure { margin: 0; }
+  img { width: 100%; height: 430px; object-fit: contain; display: block; border-radius: 6px; background: #050607; }
+  figcaption { margin-top: 6px; font-size: 12px; color: #9aa3ad; }
+  .dim { color: #6d7680; }
+  .diff { margin-top: 14px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  .diff p { font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #23272e; }
+  th { color: #8d96a0; font-weight: 600; }
+  .yes { color: #78c878; }
+  .no { color: #77504d; }
+  .notes { max-width: 1500px; margin: 22px auto 0; }
+  .notes ul { margin: 8px 0 0 18px; }
+  .notes li { margin: 4px 0; color: #b9b3a6; }
+  pre {
+    background: #0b0d10; border: 1px solid #23272e; border-radius: 6px;
+    padding: 10px 12px; overflow-x: auto; font-size: 12px; color: #c9c2b2;
+  }
+  @media (max-width: 900px) {
+    .pair { grid-template-columns: 1fr; }
+    .diff { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>Lokarta — Python vs Rust, side by side</h1>
+    <p>Static C0 capture comparison. Both frames are 100×30 terminal snapshots rendered
+    through the same PTY → pyte → PNG pipeline. Python runs
+    <code>world_story_v01.py</code>; Rust is the native <code>lokarta-rust</code> slice.</p>
+    <p class="links"><a href="../">← Lokarta web demo</a></p>
+  </div>
+  <div class="grid">
+    
+<section class="card">
+  <header>
+    <h2>Main Street</h2>
+    <p>Both builds at the start of the avenue: Python at landscape position 15, Rust at depth row 15.</p>
+  </header>
+  <div class="pair">
+    <figure>
+      <img src="img/main-python.png" alt="world_story_v01.py — Main Street (position 15)">
+      <figcaption>world_story_v01.py — Main Street (position 15) <span class="dim">(924×594)</span></figcaption>
+    </figure>
+    <figure>
+      <img src="img/main-rust.png" alt="Rust — Main Street (row 15)">
+      <figcaption>Rust — Main Street (row 15) <span class="dim">(1024×594)</span></figcaption>
+    </figure>
+  </div>
+  <div class="diff">
+    <p><strong>30/30 rows differ.</strong> The builds are not at the same x, depth
+    projection, or font scale, so row diffing is only a rough signal. Use the
+    checklist below and the frames themselves.</p>
+    <table>
+      <thead><tr><th>Element</th><th>Python</th><th>Rust</th></tr></thead>
+      <tbody><tr><td>Objective</td><td class="yes">✓</td><td class="yes">✓</td></tr><tr><td>Pebbles</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>Throw</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>Time:</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>HP </td><td class="no">—</td><td class="yes">✓</td></tr><tr><td>#10</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>Ave A</td><td class="yes">✓</td><td class="no">—</td></tr></tbody>
+    </table>
+  </div>
+</section>
+<section class="card">
+  <header>
+    <h2>Ave A · Mushy&#x27;s door</h2>
+    <p>Python at landscape position ~30 (trigger row), Rust at row 55. Both show the #10 house and the knock prompt.</p>
+  </header>
+  <div class="pair">
+    <figure>
+      <img src="img/ave-a-python.png" alt="world_story_v01.py — Ave A, [A Knock] #10 Ave A">
+      <figcaption>world_story_v01.py — Ave A, [A Knock] #10 Ave A <span class="dim">(924×594)</span></figcaption>
+    </figure>
+    <figure>
+      <img src="img/ave-a-rust.png" alt="Rust — Ave A, [ A / Knock ]">
+      <figcaption>Rust — Ave A, [ A / Knock ] <span class="dim">(1024×594)</span></figcaption>
+    </figure>
+  </div>
+  <div class="diff">
+    <p><strong>30/30 rows differ.</strong> The builds are not at the same x, depth
+    projection, or font scale, so row diffing is only a rough signal. Use the
+    checklist below and the frames themselves.</p>
+    <table>
+      <thead><tr><th>Element</th><th>Python</th><th>Rust</th></tr></thead>
+      <tbody><tr><td>Objective</td><td class="yes">✓</td><td class="yes">✓</td></tr><tr><td>Pebbles</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>Throw</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>Time:</td><td class="yes">✓</td><td class="no">—</td></tr><tr><td>Knock</td><td class="yes">✓</td><td class="yes">✓</td></tr><tr><td>HP </td><td class="no">—</td><td class="yes">✓</td></tr><tr><td>#10</td><td class="yes">✓</td><td class="yes">✓</td></tr><tr><td>Ave A</td><td class="yes">✓</td><td class="yes">✓</td></tr></tbody>
+    </table>
+  </div>
+</section>
+  </div>
+  <div class="notes">
+    <h2>What this shows</h2>
+    <ul>
+      <li><strong>Both:</strong> depth-based street, house labels (#10 Ave A), window occupants, an objective line, and a door prompt.</li>
+      <li><strong>Python-only:</strong> pebble/throw HUD, timer, inline <code>[A Knock]</code> at the door, denser window dressing and a larger walking mushroom with a follower.</li>
+      <li><strong>Rust-only:</strong> HP/MP/GP/XP band, cleaner HUD rows, 5-row depth stops instead of 1-row travel, fixed 100-column framing.</li>
+      <li><strong>Not comparable pixel-for-pixel:</strong> different x positions, depth projections, and font sizes; the checklist and the frames are the useful artifacts.</li>
+    </ul>
+    <h2>Reproduce</h2>
+<pre>cd /Users/jarad/git/jpeckenpaugh.github.io
+uv run --no-project --with pyte --with pillow python scripts/capture_tui.py \
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py \
+  --out /tmp/c0/py-main --shots 2.2 --cols 100 --rows 30
+
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \
+  --scenario street --out /tmp/c0
+
+uv run --no-project --with pillow python scripts/build_compare_page.py \
+  --src /tmp/c0 --out docs/compare</pre>
+  </div>
+</body>
+</html>

@@ -76,6 +76,12 @@ SCENARIOS = {
         + [(4.6, RIGHT * 4)],
         [5.4, 7.2],
     ),
+    "door": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(4.4 + 0.2 * i, RIGHT * 4) for i in range(5)],
+        [5.7],
+    ),
     "battle": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
