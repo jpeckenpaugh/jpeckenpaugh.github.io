@@ -28,6 +28,7 @@ cargo run --manifest-path rust/Cargo.toml
 | `Q` / `Esc` | Quit (writes the save) |
 
 Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
+Keep walking east to Ave B for a two-crow fight (`[ A / Investigate ]`).
 
 ## What is implemented
 
@@ -35,6 +36,8 @@ Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
   bars, and a single-frame serializer.
 - Street scene (`src/world.rs`): houses, trees, clouds, grass, a road, player,
   Mushy, address readout (`#N Ave A` / `Ave B`), HUD, and camera clamping.
+- Two encounters: Mushy's door (quest 00, one crow) and the east end of Ave B
+  (optional, two crows). The optional fight is where target selection shows up.
 - Quest 00 is data-driven: title, six dialog entries, the opponent and its
   count come from `quests.json` (`island_01_quest_00`), not hardcoded strings.
 - Dialog box with word wrapping and paging.
@@ -77,7 +80,7 @@ without platform assumptions, so they can move behind a `Platform` trait (and
 
 ## Known gaps
 
-- One quest, one encounter, one map slice. The quest's trial is a single crow;
-  target selection triggers on multi-enemy trials.
+- One quest, one map slice. The quest trial is a single crow; the optional Ave B
+  fight has two, which is where target selection is exercised in normal play.
 - No audio.
 - No WASM/browser target yet.

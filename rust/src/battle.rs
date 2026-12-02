@@ -70,6 +70,8 @@ pub struct Battle {
     pub reward_gp: i32,
     pub reward_xp: i32,
     pub item_defs: Vec<ItemDef>,
+    /// Set false for optional encounters that should not complete quest 00.
+    pub mark_quest: bool,
     pending_action: usize,
     rng: Rng,
 }
@@ -155,6 +157,7 @@ impl Battle {
             reward_gp: 25,
             reward_xp: 40,
             item_defs,
+            mark_quest: true,
             pending_action: 0,
             rng: Rng(seed),
         };
@@ -410,7 +413,9 @@ impl Battle {
                 player.mp = player.max_mp;
                 self.push_log(format!("{} reaches level {}!", player.name, player.level));
             }
-            player.quest_done = true;
+            if self.mark_quest {
+                player.quest_done = true;
+            }
             self.finish_turn();
             return;
         }

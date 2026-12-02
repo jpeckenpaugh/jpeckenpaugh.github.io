@@ -33,6 +33,8 @@ pub struct Player {
     pub xp: i32,
     pub level: i32,
     pub quest_done: bool,
+    #[serde(default)]
+    pub roaming_done: bool,
     /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
     #[serde(default)]
     pub inventory: BTreeMap<String, i32>,
@@ -51,6 +53,7 @@ impl Default for Player {
             xp: 0,
             level: 1,
             quest_done: false,
+            roaming_done: false,
             inventory: BTreeMap::from([
                 ("mushroom_tea".to_string(), 2),
                 ("herbal_tea".to_string(), 1),
@@ -135,6 +138,11 @@ pub fn address(x: i32) -> String {
 
 pub fn near_door(player_x: i32) -> bool {
     (player_x - DOOR_X).abs() <= DOOR_RANGE
+}
+
+/// The east end of the avenue, where a second, optional fight waits.
+pub fn near_roaming(player_x: i32) -> bool {
+    player_x >= 176
 }
 
 fn hash(x: i32, y: i32) -> u32 {
@@ -261,6 +269,8 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
     canvas.text_center(0, &addr, YELLOW);
     if show_prompt && near_door(player.x) {
         canvas.text_center(27, "[ A / Knock ]", BRIGHT_GREEN);
+    } else if show_prompt && near_roaming(player.x) && !player.roaming_done {
+        canvas.text_center(27, "[ A / Investigate ]", BRIGHT_GREEN);
     }
 
     // HUD.

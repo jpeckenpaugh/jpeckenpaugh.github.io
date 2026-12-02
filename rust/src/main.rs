@@ -33,11 +33,15 @@ use canvas::Canvas;
 use data::Data;
 use world::{
     address, draw_dialog, draw_game_over, draw_street, draw_title, draw_victory, menu_entries,
-    near_door, Dialog, Player, SCREEN_H, SCREEN_W,
+    near_door, near_roaming, Dialog, Player, SCREEN_H, SCREEN_W,
 };
 
 enum AfterDialog {
-    StartBattle,
+    Battle {
+        opponent: String,
+        count: usize,
+        tag: &'static str,
+    },
     Done,
 }
 
@@ -75,6 +79,7 @@ fn main() -> std::io::Result<()> {
 
     let save_path = data.save_path();
     let mut player = Player::load(&save_path).unwrap_or_default();
+    let mut last_tag: &'static str = "quest";
     let mut state = State::Title { selection: 0 };
     let mut canvas = Canvas::new(SCREEN_W, SCREEN_H);
     let mut dirty = true;
@@ -189,9 +194,16 @@ fn main() -> std::io::Result<()> {
                                 .unwrap_or_else(|| {
                                     format!("You knock on {}. Mushy opens the door.", address(130))
                                 });
+                            let (opponent, count) = quest
+                                .map(|q| (q.opponent.clone(), q.count))
+                                .unwrap_or_else(|| ("baby_crow".to_string(), 1));
                             state = State::Dialog {
                                 dialog: Dialog::new(&title, &body, 60),
-                                after: AfterDialog::StartBattle,
+                                after: AfterDialog::Battle {
+                                    opponent,
+                                    count,
+                                    tag: "quest",
+                                },
                             };
                         } else {
                             let summary = quest
@@ -203,6 +215,16 @@ fn main() -> std::io::Result<()> {
                                 after: AfterDialog::Done,
                             };
                         }
+                    } else if near_roaming(player.x) && !player.roaming_done {
+                        let text = "Two young crows wheel over the east end of the avenue, jeering at the rooftops. They have not seen you yet.";
+                        state = State::Dialog {
+                            dialog: Dialog::new("Ave B", text, 60),
+                            after: AfterDialog::Battle {
+                                opponent: "baby_crow".to_string(),
+                                count: 2,
+                                tag: "roaming",
+                            },
+                        };
                     }
                 }
                 KeyCode::Char('s') => {}
@@ -216,15 +238,24 @@ fn main() -> std::io::Result<()> {
                 KeyCode::Enter | KeyCode::Char('a') => {
                     if dialog.at_end() {
                         match after {
-                            AfterDialog::StartBattle => {
+                            AfterDialog::Battle {
+                                opponent,
+                                count,
+                                tag,
+                            } => {
                                 let quest = data.quest("island_01_quest_00");
-                                let opponent = quest
-                                    .map(|q| q.opponent.clone())
-                                    .unwrap_or_else(|| "baby_crow".to_string());
-                                let count = quest.map(|q| q.count).unwrap_or(1);
-                                let mut battle = Battle::new(&data, &opponent, count, &player);
-                                battle.reward_gp = quest.map(|q| q.reward_gp).unwrap_or(25);
-                                battle.reward_xp = quest.map(|q| q.reward_xp).unwrap_or(40);
+                                let mut battle = Battle::new(&data, opponent, *count, &player);
+                                let (gp, xp) = if *tag == "quest" {
+                                    quest
+                                        .map(|q| (q.reward_gp, q.reward_xp))
+                                        .unwrap_or((25, 40))
+                                } else {
+                                    (30, 50)
+                                };
+                                battle.reward_gp = gp;
+                                battle.reward_xp = xp;
+                                battle.mark_quest = *tag == "quest";
+                                last_tag = tag;
                                 state = State::Battle { battle };
                             }
                             AfterDialog::Done => state = State::Street,
@@ -250,6 +281,9 @@ fn main() -> std::io::Result<()> {
                         if battle.phase == Phase::Victory {
                             let gp = battle.reward_gp;
                             let xp = battle.reward_xp;
+                            if last_tag == "roaming" {
+                                player.roaming_done = true;
+                            }
                             let _ = player.write(&save_path);
                             state = State::Victory { gp, xp };
                         } else if battle.phase == Phase::Defeat {
