@@ -48,6 +48,8 @@ fight (`[ A / Investigate ]`).
   Leather Armor). Prices and bonuses come from `items.json`.
 - Beba the fairy (from `followers.json`) joins after the Ave B fight and heals
   the most-hurt party member for 3 HP each turn.
+- Mushy's HP/MP persist between battles (seeded from the `followers.json`
+  values) and are restored by resting at home.
 - Journal (`M`): name, level, HP/MP, ATK, GP, XP, weapon, quest title with
   active/complete text from `quests.json`, and carried items.
 - Weapon choice at the door: the **Mycostaff** (+10 max MP, unlocks Magic Spark
@@ -71,9 +73,10 @@ fight (`[ A / Investigate ]`).
 cd rust && cargo test
 ```
 
-Thirteen tests cover the damage floor, target cycling (skipping dead enemies),
+Fourteen tests cover the damage floor, target cycling (skipping dead enemies),
 MP costs, healing caps at max HP, item consumption, staff-gated spells, shop
-purchases (gear once, consumables stack, affordability), Beba's heal, battle
+purchases (gear once, consumables stack, affordability), Beba's heal, Mushy's
+persisted HP, battle
 termination/rewards, and that the encounter is driven by `quests.json`.
 The weapon choice itself is covered by the capture harness rather than a unit
 test, because it lives in the state machine.

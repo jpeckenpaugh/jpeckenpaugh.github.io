@@ -52,6 +52,15 @@ pub struct Player {
     /// Beba the fairy joins after the Ave B fight and heals in battle.
     #[serde(default)]
     pub beba: bool,
+    // Mushy's persisted state, seeded from followers.json values.
+    #[serde(default = "default_mushy_hp")]
+    pub mushy_hp: i32,
+    #[serde(default = "default_mushy_hp")]
+    pub mushy_max_hp: i32,
+    #[serde(default = "default_mushy_mp")]
+    pub mushy_mp: i32,
+    #[serde(default = "default_mushy_mp")]
+    pub mushy_max_mp: i32,
     /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
     #[serde(default)]
     pub inventory: BTreeMap<String, i32>,
@@ -77,6 +86,10 @@ impl Default for Player {
             defense: 5,
             owned: BTreeMap::new(),
             beba: false,
+            mushy_hp: 12,
+            mushy_max_hp: 12,
+            mushy_mp: 6,
+            mushy_max_mp: 6,
             inventory: BTreeMap::from([
                 ("mushroom_tea".to_string(), 2),
                 ("herbal_tea".to_string(), 1),
@@ -149,6 +162,14 @@ impl Dialog {
 
 fn default_atk() -> i32 {
     5
+}
+
+fn default_mushy_hp() -> i32 {
+    12
+}
+
+fn default_mushy_mp() -> i32 {
+    6
 }
 
 pub fn address(x: i32) -> String {
@@ -498,6 +519,7 @@ pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
         format!("GP       {}", player.gp),
         format!("XP       {}", player.xp),
         format!("Weapon   {}", weapon),
+        format!("Mushy    {}/{} HP", player.mushy_hp, player.mushy_max_hp),
     ];
     for (i, line) in lines.iter().enumerate() {
         canvas.text(x + 3, y + 2 + i as i32, line, WHITE);

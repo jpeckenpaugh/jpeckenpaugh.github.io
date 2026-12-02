@@ -213,6 +213,8 @@ fn main() -> std::io::Result<()> {
                     if near_home(player.x) {
                         player.hp = player.max_hp;
                         player.mp = player.max_mp;
+                        player.mushy_hp = player.mushy_max_hp;
+                        player.mushy_mp = player.mushy_max_mp;
                         let _ = player.write(&save_path);
                         state = State::Dialog {
                             dialog: Dialog::new(
@@ -338,6 +340,8 @@ fn main() -> std::io::Result<()> {
                 KeyCode::Enter | KeyCode::Char('a') => {
                     if battle.phase == Phase::Player {
                         battle.confirm(&mut player);
+                        player.mushy_hp = battle.mushy_hp;
+                        player.mushy_mp = battle.mushy_mp;
                         if battle.phase == Phase::Victory {
                             let gp = battle.reward_gp;
                             let xp = battle.reward_xp;

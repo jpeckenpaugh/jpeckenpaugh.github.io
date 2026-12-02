@@ -145,10 +145,10 @@ impl Battle {
         item_defs.sort_by(|a, b| a.name.cmp(&b.name));
         let mut b = Battle {
             enemies,
-            mushy_hp: 20,
-            mushy_max_hp: 20,
-            mushy_mp: 10,
-            mushy_max_mp: 10,
+            mushy_hp: player.mushy_hp,
+            mushy_max_hp: player.mushy_max_hp,
+            mushy_mp: player.mushy_mp,
+            mushy_max_mp: player.mushy_max_mp,
             log: Vec::new(),
             cursor: 0,
             menu: Menu::Commands,
@@ -833,6 +833,17 @@ mod tests {
         b.confirm(&mut player);
         assert_eq!(player.mp, 10, "no staff means no MP spend");
         assert!(b.log.iter().any(|l| l.contains("no spells")));
+    }
+
+    #[test]
+    fn mushy_carries_its_hp_into_battle() {
+        let data = Data::load().expect("assets");
+        let mut player = Player::default();
+        player.mushy_hp = 4;
+        player.mushy_max_hp = 12;
+        let b = Battle::new(&data, "baby_crow", 1, &player);
+        assert_eq!(b.mushy_hp, 4);
+        assert_eq!(b.mushy_max_hp, 12);
     }
 
     #[test]
