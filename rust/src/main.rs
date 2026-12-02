@@ -33,7 +33,7 @@ use canvas::Canvas;
 use data::Data;
 use world::{
     address, draw_dialog, draw_game_over, draw_street, draw_title, draw_victory, menu_entries,
-    near_door, near_roaming, Dialog, Player, SCREEN_H, SCREEN_W,
+    near_door, near_home, near_roaming, Dialog, Player, SCREEN_H, SCREEN_W,
 };
 
 enum AfterDialog {
@@ -105,13 +105,22 @@ fn main() -> std::io::Result<()> {
                 }
                 State::Victory { gp, xp } => {
                     draw_street(&mut canvas, &data, &player, false);
-                    let summary = data
-                        .quest("island_01_quest_00")
-                        .map(|q| q.summary_complete.clone())
-                        .unwrap_or_else(|| "Quest complete.".to_string());
+                    let (title, summary) = if last_tag == "roaming" {
+                        (
+                            "Crows Routed",
+                            "The pair scatter over the rooftops. Ave B is quiet again.".to_string(),
+                        )
+                    } else {
+                        (
+                            "Quest Complete",
+                            data.quest("island_01_quest_00")
+                                .map(|q| q.summary_complete.clone())
+                                .unwrap_or_else(|| "Quest complete.".to_string()),
+                        )
+                    };
                     draw_victory(
                         &mut canvas,
-                        "Quest Complete",
+                        title,
                         &format!("{}  +{} GP  +{} XP", summary, gp, xp),
                     );
                 }
@@ -176,13 +185,25 @@ fn main() -> std::io::Result<()> {
             }
             State::Street => match key.code {
                 KeyCode::Left | KeyCode::Char('h') => {
-                    player.x = (player.x - 4).max(0);
+                    player.x = (player.x - 6).max(0);
                 }
                 KeyCode::Right | KeyCode::Char('l') => {
-                    player.x = (player.x + 4).min(238);
+                    player.x = (player.x + 6).min(238);
                 }
                 KeyCode::Enter | KeyCode::Char('a') => {
-                    if near_door(player.x) {
+                    if near_home(player.x) {
+                        player.hp = player.max_hp;
+                        player.mp = player.max_mp;
+                        let _ = player.write(&save_path);
+                        state = State::Dialog {
+                            dialog: Dialog::new(
+                                "Home",
+                                "You bolt the door, put the kettle on, and sleep until the birds start. HP and MP restored.",
+                                60,
+                            ),
+                            after: AfterDialog::Done,
+                        };
+                    } else if near_door(player.x) {
                         let quest = data.quest("island_01_quest_00");
                         if !player.quest_done {
                             let title = quest
@@ -255,6 +276,9 @@ fn main() -> std::io::Result<()> {
                                 battle.reward_gp = gp;
                                 battle.reward_xp = xp;
                                 battle.mark_quest = *tag == "quest";
+                                if *tag == "quest" {
+                                    player.has_staff = true;
+                                }
                                 last_tag = tag;
                                 state = State::Battle { battle };
                             }
@@ -314,6 +338,7 @@ fn main() -> std::io::Result<()> {
                 ) {
                     player.hp = (player.max_hp / 2).max(1);
                     player.gp = (player.gp - 10).max(0);
+                    player.x = 20;
                     let _ = player.write(&save_path);
                     state = State::Street;
                 }

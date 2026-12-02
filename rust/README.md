@@ -27,8 +27,9 @@ cargo run --manifest-path rust/Cargo.toml
 | `←` / `→` | Pick a battle target when several enemies live |
 | `Q` / `Esc` | Quit (writes the save) |
 
-Walk right from the spawn until the HUD shows `[ A / Knock ]`, then press `A`.
-Keep walking east to Ave B for a two-crow fight (`[ A / Investigate ]`).
+You start at home on Main Street (`[ A / Rest ]`). Walk east until the HUD
+shows `[ A / Knock ]`, then press `A`. Keep going east to Ave B for a two-crow
+fight (`[ A / Investigate ]`).
 
 ## What is implemented
 
@@ -38,6 +39,9 @@ Keep walking east to Ave B for a two-crow fight (`[ A / Investigate ]`).
   Mushy, address readout (`#N Ave A` / `Ave B`), HUD, and camera clamping.
 - Two encounters: Mushy's door (quest 00, one crow) and the east end of Ave B
   (optional, two crows). The optional fight is where target selection shows up.
+- Home at the west end: `A` rests to full HP/MP. The Mycostaff, granted when
+  quest 00 starts, unlocks the Spells menu; before that only Attack / Items /
+  Defend / Flee are available.
 - Quest 00 is data-driven: title, six dialog entries, the opponent and its
   count come from `quests.json` (`island_01_quest_00`), not hardcoded strings.
 - Dialog box with word wrapping and paging.
@@ -56,9 +60,9 @@ Keep walking east to Ave B for a two-crow fight (`[ A / Investigate ]`).
 cd rust && cargo test
 ```
 
-Seven tests cover the damage floor, target cycling (skipping dead enemies),
-MP costs, healing caps at max HP, item consumption, battle termination/
-rewards, and that the encounter is driven by `quests.json`.
+Eight tests cover the damage floor, target cycling (skipping dead enemies),
+MP costs, healing caps at max HP, item consumption, staff-gated spells, battle
+termination/rewards, and that the encounter is driven by `quests.json`.
 
 ## Deliberate differences from the Python build
 
@@ -82,5 +86,6 @@ without platform assumptions, so they can move behind a `Platform` trait (and
 
 - One quest, one map slice. The quest trial is a single crow; the optional Ave B
   fight has two, which is where target selection is exercised in normal play.
+- Rest fully heals; there is no day/night or food economy yet.
 - No audio.
 - No WASM/browser target yet.

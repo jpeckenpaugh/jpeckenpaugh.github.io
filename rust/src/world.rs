@@ -35,6 +35,9 @@ pub struct Player {
     pub quest_done: bool,
     #[serde(default)]
     pub roaming_done: bool,
+    /// The Mycostaff is granted at the start of quest 00 and unlocks spells.
+    #[serde(default)]
+    pub has_staff: bool,
     /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
     #[serde(default)]
     pub inventory: BTreeMap<String, i32>,
@@ -44,7 +47,7 @@ impl Default for Player {
     fn default() -> Self {
         Player {
             name: "Arin".into(),
-            x: 96,
+            x: 20,
             hp: 20,
             max_hp: 20,
             mp: 10,
@@ -54,6 +57,7 @@ impl Default for Player {
             level: 1,
             quest_done: false,
             roaming_done: false,
+            has_staff: false,
             inventory: BTreeMap::from([
                 ("mushroom_tea".to_string(), 2),
                 ("herbal_tea".to_string(), 1),
@@ -143,6 +147,11 @@ pub fn near_door(player_x: i32) -> bool {
 /// The east end of the avenue, where a second, optional fight waits.
 pub fn near_roaming(player_x: i32) -> bool {
     player_x >= 176
+}
+
+/// The west end of the street, where the player can rest.
+pub fn near_home(player_x: i32) -> bool {
+    player_x <= 28
 }
 
 fn hash(x: i32, y: i32) -> u32 {
@@ -271,6 +280,8 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
         canvas.text_center(27, "[ A / Knock ]", BRIGHT_GREEN);
     } else if show_prompt && near_roaming(player.x) && !player.roaming_done {
         canvas.text_center(27, "[ A / Investigate ]", BRIGHT_GREEN);
+    } else if show_prompt && near_home(player.x) {
+        canvas.text_center(27, "[ A / Rest ]", BRIGHT_GREEN);
     }
 
     // HUD.

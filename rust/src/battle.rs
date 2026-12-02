@@ -268,6 +268,10 @@ impl Battle {
                 _ => self.try_flee(player),
             },
             Menu::Spells => {
+                if !player.has_staff {
+                    self.push_log("You know no spells yet.".into());
+                    return;
+                }
                 let (_, cost, _) = SPELLS[self.cursor];
                 if player.mp < cost {
                     self.push_log("Not enough MP for that spell.".into());
@@ -568,6 +572,12 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
             }
         }
         Menu::Spells => {
+            if !player.has_staff {
+                canvas.text(3, 19, "  (no spells known)  ", DIM);
+                canvas.text(5, 20, "Find the Mycostaff.", DIM);
+                for _ in 0..0 {}
+                return;
+            }
             for (i, (name, cost, blurb)) in SPELLS.iter().enumerate() {
                 let y = 19 + i as i32 * 2;
                 let affordable = player.mp >= *cost;
@@ -745,6 +755,7 @@ mod tests {
     fn spell_menu_costs_mp() {
         let (_data, mut player, mut b) = setup(1);
         player.mp = 10;
+        player.has_staff = true;
         b.menu = Menu::Spells;
         b.cursor = 0;
         b.confirm(&mut player);
@@ -756,6 +767,7 @@ mod tests {
         let (_data, mut player, mut b) = setup(1);
         player.hp = 18;
         player.mp = 10;
+        player.has_staff = true;
         b.menu = Menu::Spells;
         b.cursor = 1;
         b.confirm(&mut player);
@@ -781,6 +793,18 @@ mod tests {
             b.log.iter().any(|l| l.contains("drinks Mushroom Tea")),
             "the item use should be logged"
         );
+    }
+
+    #[test]
+    fn spells_require_the_staff() {
+        let (_data, mut player, mut b) = setup(1);
+        player.has_staff = false;
+        player.mp = 10;
+        b.menu = Menu::Spells;
+        b.cursor = 0;
+        b.confirm(&mut player);
+        assert_eq!(player.mp, 10, "no staff means no MP spend");
+        assert!(b.log.iter().any(|l| l.contains("no spells")));
     }
 
     #[test]
