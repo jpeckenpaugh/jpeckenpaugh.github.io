@@ -32,8 +32,9 @@ use battle::{draw_battle, draw_defeat_overlay, draw_victory_overlay, Battle, Pha
 use canvas::Canvas;
 use data::Data;
 use world::{
-    address, draw_choice, draw_dialog, draw_game_over, draw_street, draw_title, draw_victory,
-    menu_entries, near_door, near_home, near_roaming, Dialog, Player, SCREEN_H, SCREEN_W,
+    address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_street, draw_title,
+    draw_victory, menu_entries, near_door, near_home, near_roaming, Dialog, Player, SCREEN_H,
+    SCREEN_W,
 };
 
 enum AfterDialog {
@@ -52,6 +53,7 @@ enum State {
     Dialog { dialog: Dialog, after: AfterDialog },
     Battle { battle: Battle },
     WeaponChoice { cursor: usize },
+    Journal,
     Victory { gp: i32, xp: i32 },
     Defeat,
 }
@@ -105,6 +107,7 @@ fn main() -> std::io::Result<()> {
                         draw_defeat_overlay(&mut canvas);
                     }
                 }
+                State::Journal => draw_journal(&mut canvas, &data, &player),
                 State::WeaponChoice { cursor } => {
                     draw_street(&mut canvas, &data, &player, false);
                     draw_choice(
@@ -253,6 +256,7 @@ fn main() -> std::io::Result<()> {
                         };
                     }
                 }
+                KeyCode::Char('m') => state = State::Journal,
                 KeyCode::Char('s') => {}
                 KeyCode::Char('q') | KeyCode::Esc => {
                     let _ = player.write(&save_path);
@@ -353,6 +357,16 @@ fn main() -> std::io::Result<()> {
                 KeyCode::Esc => state = State::Street,
                 _ => {}
             },
+            State::Journal => {
+                if matches!(
+                    key.code,
+                    KeyCode::Char('s') | KeyCode::Esc | KeyCode::Char('m')
+                ) {
+                    state = State::Street;
+                } else if matches!(key.code, KeyCode::Char('q')) {
+                    break;
+                }
+            }
             State::Victory { .. } => {
                 if matches!(
                     key.code,

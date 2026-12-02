@@ -43,6 +43,7 @@ pub struct ItemDef {
 pub struct Quest {
     pub title: String,
     pub dialog: Vec<String>,
+    pub summary_active: String,
     pub summary_complete: String,
     pub opponent: String,
     pub count: usize,
@@ -200,6 +201,10 @@ impl Data {
                         Quest {
                             title: v["title"].as_str().unwrap_or(k).to_string(),
                             dialog,
+                            summary_active: v["summary_active"]
+                                .as_str()
+                                .unwrap_or("The quest is underway.")
+                                .to_string(),
                             summary_complete: v["summary_complete"]
                                 .as_str()
                                 .unwrap_or("Quest complete.")

@@ -302,7 +302,12 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
         ),
         WHITE,
     );
-    canvas.text(1, 29, "arrows move   A confirm   S back   Q quit", DIM);
+    canvas.text(
+        1,
+        29,
+        "arrows move   A confirm   S back   M journal   Q quit",
+        DIM,
+    );
     let weapon = match player.weapon.as_str() {
         "staff" => " · Staff",
         "club" => " · Club",
@@ -357,6 +362,76 @@ pub fn draw_choice(canvas: &mut Canvas, title: &str, text: &str, options: &[&str
         };
         canvas.text(x + 4, oy, &label, if i == cursor { YELLOW } else { WHITE });
     }
+}
+
+pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
+    canvas.clear();
+    let w = 86;
+    let h = 24;
+    let x = (SCREEN_W - w) / 2;
+    let y = 3;
+    canvas.frame(x, y, w, h, "Journal", BORDER);
+
+    let weapon = match player.weapon.as_str() {
+        "staff" => "Mycostaff",
+        "club" => "Mycoclub",
+        _ => "none",
+    };
+    let lines = [
+        format!("Name     {}", player.name),
+        format!("Level    {}", player.level),
+        format!("HP       {}/{}", player.hp, player.max_hp),
+        format!("MP       {}/{}", player.mp, player.max_mp),
+        format!("ATK      {}", player.atk),
+        format!("GP       {}", player.gp),
+        format!("XP       {}", player.xp),
+        format!("Weapon   {}", weapon),
+    ];
+    for (i, line) in lines.iter().enumerate() {
+        canvas.text(x + 3, y + 2 + i as i32, line, WHITE);
+    }
+
+    let (quest_title, quest_status) = data
+        .quest("island_01_quest_00")
+        .map(|q| {
+            (
+                q.title.clone(),
+                if player.quest_done {
+                    q.summary_complete.clone()
+                } else {
+                    q.summary_active.clone()
+                },
+            )
+        })
+        .unwrap_or_else(|| ("No quest".to_string(), "Walk the avenue.".to_string()));
+    canvas.text(x + 40, y + 2, "Quest", YELLOW);
+    canvas.text(x + 40, y + 3, &format!("  {}", quest_title), WHITE);
+    canvas.text(x + 40, y + 5, "Status", YELLOW);
+    let wrapped = Dialog::new("", &quest_status, 36);
+    if let Some(page) = wrapped.pages.first() {
+        for (i, line) in page.iter().enumerate() {
+            canvas.text(x + 42, y + 6 + i as i32, line, WHITE);
+        }
+    }
+
+    canvas.text(x + 40, y + 13, "Items", YELLOW);
+    let mut row = 0;
+    for (id, qty) in &player.inventory {
+        let name = data
+            .item(id)
+            .map(|d| d.name.clone())
+            .unwrap_or_else(|| id.clone());
+        canvas.text(x + 42, y + 14 + row, &format!("{} x{}", name, qty), WHITE);
+        row += 1;
+        if row >= 4 {
+            break;
+        }
+    }
+    if player.inventory.is_empty() {
+        canvas.text(x + 42, y + 14, "(empty)", DIM);
+    }
+
+    canvas.text_center(y + h - 2, "[ S / Escape to close ]", DIM);
 }
 
 pub fn draw_title(canvas: &mut Canvas, data: &Data, has_save: bool, selection: usize) {

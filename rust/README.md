@@ -25,6 +25,7 @@ cargo run --manifest-path rust/Cargo.toml
 | `S` | Back / skip dialog page / cancel targeting |
 | `↑` / `↓` | Menu, battle command, and weapon selection |
 | `←` / `→` | Pick a battle target when several enemies live |
+| `M` | Open the journal (stats, quest, items) |
 | `Q` / `Esc` | Quit (writes the save) |
 
 You start at home on Main Street (`[ A / Rest ]`). Walk east until the HUD
@@ -40,6 +41,8 @@ fight (`[ A / Investigate ]`).
 - Two encounters: Mushy's door (quest 00, one crow) and the east end of Ave B
   (optional, two crows). The optional fight is where target selection shows up.
 - Home at the west end: `A` rests to full HP/MP.
+- Journal (`M`): name, level, HP/MP, ATK, GP, XP, weapon, quest title with
+  active/complete text from `quests.json`, and carried items.
 - Weapon choice at the door: the **Mycostaff** (+10 max MP, unlocks Magic Spark
   and Healing Touch) or the **Mycoclub** (+5 ATK, no spells). The choice is
   saved and shown in the HUD. Spells stays closed without the staff.
