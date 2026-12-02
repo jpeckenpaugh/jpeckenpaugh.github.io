@@ -1,0 +1,9 @@
+{
+  "triggers": [
+    { "id": "home", "kind": "rest", "x": 20, "row": 15, "x_radius": 16, "row_radius": 5, "prompt": "Rest" },
+    { "id": "shop", "kind": "shop", "x": 58, "row": 55, "x_radius": 16, "row_radius": 5, "prompt": "Shop" },
+    { "id": "temple", "kind": "temple", "x": 94, "row": 55, "x_radius": 16, "row_radius": 5, "prompt": "Temple" },
+    { "id": "mushy_door", "kind": "quest", "x": 130, "row": 55, "x_radius": 16, "row_radius": 5, "prompt": "Knock", "quest": "island_01_quest_00" },
+    { "id": "roaming", "kind": "roaming", "x": 210, "row": 75, "x_radius": 30, "row_radius": 10, "prompt": "Investigate" }
+  ]
+}

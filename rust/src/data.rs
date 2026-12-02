@@ -1,12 +1,15 @@
 //! Content loading.
 //!
-//! The Python game ships its art, stats, items, and quests as JSON. A port
-//! should not re-invent them, so this module reads the same files and exposes
-//! only what the terminal slice needs. It prefers `docs/data` (the current
-//! source of truth) and falls back to `legacy/data` for older checkouts.
+//! The Python game ships art, stats, items, quests, and world triggers as JSON.
+//! A port should not re-invent them, so this module reads the same files.
+//!
+//! Two data directories exist: `docs/data` is the current source for quests and
+//! items, while `legacy/data` still holds the richer art (avatar facing sets,
+//! mushroom art variations). We read `docs/data` first and fill any missing
+//! fields from `legacy/data`, so neither has to be copied by hand.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -28,6 +31,35 @@ pub struct Opponent {
     pub arrival: String,
     pub art: Vec<String>,
     pub mask: Vec<String>,
+    /// `art_variations` labels (primary/a/b/back_*), used for the street walk.
+    pub variants: HashMap<String, Sprite>,
+}
+
+#[derive(Clone)]
+pub struct Avatar {
+    pub base: Sprite,
+    pub names: Vec<String>,
+    /// facing -> pose (`idle`, `step_a`, `step_b`) -> sprite
+    pub facings: HashMap<String, HashMap<String, Sprite>>,
+}
+
+impl Avatar {
+    /// Pick a frame for a facing and step (0 idle, 1 step_a, 2 step_b).
+    pub fn pose(&self, facing: &str, step: u8) -> &Sprite {
+        let poses = self
+            .facings
+            .get(facing)
+            .or_else(|| self.facings.get("front"));
+        let pose = match step {
+            1 => "step_a",
+            2 => "step_b",
+            _ => "idle",
+        };
+        poses
+            .and_then(|p| p.get(pose))
+            .or_else(|| poses.and_then(|p| p.get("idle")))
+            .unwrap_or(&self.base)
+    }
 }
 
 #[derive(Clone)]
@@ -55,13 +87,31 @@ pub struct Quest {
     pub reward_xp: i32,
 }
 
+/// A world interaction. Both axes matter: the same x on another avenue must not
+/// open the same door.
+#[derive(Clone)]
+pub struct Trigger {
+    /// Stable identifier for future quest/script wiring.
+    #[allow(dead_code)]
+    pub id: String,
+    pub kind: String,
+    pub x: i32,
+    pub row: i32,
+    pub x_radius: i32,
+    pub row_radius: i32,
+    pub prompt: String,
+    pub quest: Option<String>,
+}
+
 pub struct Data {
     pub root: PathBuf,
     pub objects: HashMap<String, Sprite>,
     pub colors: HashMap<char, (u8, u8, u8)>,
     pub opponents: HashMap<String, Opponent>,
+    pub avatars: HashMap<String, Avatar>,
     pub items: HashMap<String, ItemDef>,
     pub quests: HashMap<String, Quest>,
+    pub triggers: Vec<Trigger>,
 }
 
 fn strings(v: &Value) -> Vec<String> {
@@ -77,42 +127,89 @@ fn strings(v: &Value) -> Vec<String> {
 fn sprite(v: &Value) -> Sprite {
     Sprite {
         art: strings(&v["art"]),
-        mask: strings(&v["color_mask"]),
+        mask: strings(&v["color_map"]),
     }
 }
 
-/// Walk up from the working directory and pick the newest data directory that
-/// actually contains content.
-fn find_data_dir() -> Result<(PathBuf, PathBuf), String> {
+/// Fill keys missing from `dst` with values from `src` (one level deep). This
+/// is what lets `docs/data` stay authoritative while `legacy/data` supplies the
+/// avatar facing sets and mushroom variants it lacks.
+fn merge_missing(dst: &mut Value, src: &Value) {
+    let (Some(dst_obj), Some(src_obj)) = (dst.as_object_mut(), src.as_object()) else {
+        return;
+    };
+    for (k, v) in src_obj {
+        if !dst_obj.contains_key(k) {
+            dst_obj.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+fn merge_top_map(dst: &mut Value, src: &Value) {
+    let (Some(dst_obj), Some(src_obj)) = (dst.as_object_mut(), src.as_object()) else {
+        return;
+    };
+    for (id, legacy) in src_obj {
+        match dst_obj.get_mut(id) {
+            Some(current) => merge_missing(current, legacy),
+            None => {
+                dst_obj.insert(id.clone(), legacy.clone());
+            }
+        }
+    }
+}
+
+fn find_data_dirs() -> Result<(PathBuf, PathBuf, Option<PathBuf>), String> {
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
     let mut dir = cwd.clone();
+    let mut docs = None;
+    let mut legacy = None;
     for _ in 0..6 {
-        for candidate in ["docs/data", "legacy/data"] {
-            let data = dir.join(candidate);
-            if data.join("objects.json").exists() {
-                return Ok((dir, data));
-            }
+        let d = dir.join("docs").join("data");
+        if docs.is_none() && d.join("objects.json").exists() {
+            docs = Some(d);
+        }
+        let l = dir.join("legacy").join("data");
+        if legacy.is_none() && l.join("objects.json").exists() {
+            legacy = Some(l);
+        }
+        if docs.is_some() {
+            break;
         }
         match dir.parent() {
             Some(p) => dir = p.to_path_buf(),
             None => break,
         }
     }
-    Err(format!(
-        "could not find docs/data or legacy/data above {}\nrun from rust/ or the repo root",
-        cwd.display()
-    ))
+    match (docs, legacy) {
+        (Some(docs), legacy) => Ok((cwd, docs, legacy)),
+        (None, Some(legacy)) => Ok((cwd, legacy.clone(), None)),
+        (None, None) => Err(format!(
+            "could not find docs/data or legacy/data above {}\nrun from rust/ or the repo root",
+            cwd.display()
+        )),
+    }
+}
+
+fn read_json(dir: &Path, name: &str) -> Result<Value, String> {
+    let p = dir.join(name);
+    let text = std::fs::read_to_string(&p).map_err(|e| format!("read {}: {}", p.display(), e))?;
+    serde_json::from_str(&text).map_err(|e| format!("parse {}: {}", p.display(), e))
 }
 
 impl Data {
     pub fn load() -> Result<Data, String> {
-        let (root, data_dir) = find_data_dir()?;
-        let read = |f: &str| -> Result<Value, String> {
-            let p = data_dir.join(f);
-            let text =
-                std::fs::read_to_string(&p).map_err(|e| format!("read {}: {}", p.display(), e))?;
-            serde_json::from_str(&text).map_err(|e| format!("parse {}: {}", p.display(), e))
-        };
+        let (cwd, primary, fallback) = find_data_dirs()?;
+        // The repo root is the directory that contains the data parent.
+        let root = primary
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|p| p.to_path_buf())
+            .unwrap_or(cwd);
+
+        let read = |f: &str| -> Result<Value, String> { read_json(&primary, f) };
+        let read_fallback =
+            |f: &str| -> Option<Value> { fallback.as_ref().and_then(|d| read_json(d, f).ok()) };
 
         let objects_json = read("objects.json")?;
         let mut objects = HashMap::new();
@@ -134,10 +231,79 @@ impl Data {
             }
         }
 
-        let opp_json = read("opponents.json")?;
+        let mut players_json = read("players.json").unwrap_or(Value::Null);
+        if players_json.is_null() {
+            if let Some(v) = read_fallback("players.json") {
+                players_json = v;
+            }
+        }
+        if let Some(legacy) = read_fallback("players.json") {
+            merge_top_map(&mut players_json, &legacy);
+        }
+        let mut avatars = HashMap::new();
+        if let Some(map) = players_json.as_object() {
+            for (k, v) in map {
+                let base = sprite(v);
+                let names = strings(&v["names"]);
+                let mut facings: HashMap<String, HashMap<String, Sprite>> = HashMap::new();
+                if let Some(sets) = v.get("facing_sets").and_then(|x| x.as_object()) {
+                    for (dir, poses) in sets {
+                        let mut map = HashMap::new();
+                        if let Some(poses) = poses.as_object() {
+                            for (pose, pv) in poses {
+                                let mut s = sprite(pv);
+                                if s.mask.is_empty() {
+                                    s.mask = base.mask.clone();
+                                }
+                                if s.art.is_empty() {
+                                    s = base.clone();
+                                }
+                                map.insert(pose.clone(), s);
+                            }
+                        }
+                        facings.insert(dir.clone(), map);
+                    }
+                }
+                avatars.insert(
+                    k.clone(),
+                    Avatar {
+                        base,
+                        names,
+                        facings,
+                    },
+                );
+            }
+        }
+
+        let mut opp_json = read("opponents.json")?;
+        if let Some(legacy) = read_fallback("opponents.json") {
+            // Opponents live under `base_opponents`; merge that map, not just the
+            // top-level envelope.
+            match (
+                opp_json.get_mut("base_opponents"),
+                legacy.get("base_opponents"),
+            ) {
+                (Some(dst), Some(src)) => merge_top_map(dst, src),
+                _ => merge_missing(&mut opp_json, &legacy),
+            }
+        }
         let mut opponents = HashMap::new();
         if let Some(map) = opp_json.get("base_opponents").and_then(|v| v.as_object()) {
             for (k, v) in map {
+                let mut variants = HashMap::new();
+                if let Some(list) = v.get("art_variations").and_then(|x| x.as_array()) {
+                    for entry in list {
+                        let label = entry.get("label").and_then(|x| x.as_str()).unwrap_or("");
+                        if label.is_empty() {
+                            continue;
+                        }
+                        let mut s = sprite(entry);
+                        if s.mask.is_empty() {
+                            s.mask = strings(&v["color_map"]);
+                        }
+                        variants.insert(label.to_string(), s);
+                    }
+                }
                 opponents.insert(
                     k.clone(),
                     Opponent {
@@ -149,6 +315,7 @@ impl Data {
                         arrival: v["arrival"].as_str().unwrap_or("appears").to_string(),
                         art: strings(&v["art"]),
                         mask: strings(&v["color_map"]),
+                        variants,
                     },
                 );
             }
@@ -181,7 +348,6 @@ impl Data {
             if let Some(map) = json.as_object() {
                 for (k, v) in map {
                     // Entries are either a plain string or {"text": "..."}.
-                    // Later quests use both forms in the same file.
                     let dialog: Vec<String> = v["dialog"]
                         .as_array()
                         .map(|a| {
@@ -231,13 +397,36 @@ impl Data {
             }
         }
 
+        let mut triggers = Vec::new();
+        if let Ok(json) = read("overworld.json") {
+            if let Some(list) = json.get("triggers").and_then(|x| x.as_array()) {
+                for t in list {
+                    triggers.push(Trigger {
+                        id: t["id"].as_str().unwrap_or("").to_string(),
+                        kind: t["kind"].as_str().unwrap_or("").to_string(),
+                        x: t["x"].as_i64().unwrap_or(0) as i32,
+                        row: t["row"].as_i64().unwrap_or(15) as i32,
+                        x_radius: t["x_radius"].as_i64().unwrap_or(16) as i32,
+                        row_radius: t["row_radius"].as_i64().unwrap_or(5) as i32,
+                        prompt: t["prompt"].as_str().unwrap_or("Use").to_string(),
+                        quest: t["quest"].as_str().map(|s| s.to_string()),
+                    });
+                }
+            }
+        }
+        if triggers.is_empty() {
+            triggers = default_triggers();
+        }
+
         Ok(Data {
             root,
             objects,
             colors,
             opponents,
+            avatars,
             items,
             quests,
+            triggers,
         })
     }
 
@@ -247,6 +436,10 @@ impl Data {
 
     pub fn opponent(&self, id: &str) -> Option<&Opponent> {
         self.opponents.get(id)
+    }
+
+    pub fn avatar(&self, id: &str) -> Option<&Avatar> {
+        self.avatars.get(id)
     }
 
     pub fn item(&self, id: &str) -> Option<&ItemDef> {
@@ -259,5 +452,75 @@ impl Data {
 
     pub fn save_path(&self) -> PathBuf {
         self.root.join("saves").join("rust-slot1.json")
+    }
+
+    /// First trigger whose row and x radii both contain the player.
+    pub fn active_trigger(&self, x: i32, row: i32) -> Option<&Trigger> {
+        self.triggers
+            .iter()
+            .find(|t| (x - t.x).abs() <= t.x_radius && (row - t.row).abs() <= t.row_radius)
+    }
+}
+
+/// Fallback so the slice still runs if `overworld.json` is missing.
+fn default_triggers() -> Vec<Trigger> {
+    let mk = |id: &str, kind: &str, x: i32, row: i32, prompt: &str| Trigger {
+        id: id.into(),
+        kind: kind.into(),
+        x,
+        row,
+        x_radius: 16,
+        row_radius: 5,
+        prompt: prompt.into(),
+        quest: None,
+    };
+    vec![
+        mk("home", "rest", 20, 15, "Rest"),
+        mk("shop", "shop", 58, 55, "Shop"),
+        mk("temple", "temple", 94, 55, "Temple"),
+        mk("mushy_door", "quest", 130, 55, "Knock"),
+        mk("roaming", "roaming", 210, 75, "Investigate"),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn avatars_load_facing_sets() {
+        let data = Data::load().expect("assets");
+        let avatar = data.avatar("player_01").expect("player_01");
+        assert_eq!(avatar.pose("front", 0).art.len(), 10);
+        assert!(avatar.facings.contains_key("front"));
+        assert!(avatar.facings.contains_key("back"));
+        assert!(avatar.facings.contains_key("left"));
+        assert!(avatar.facings.contains_key("right"));
+        assert_ne!(
+            avatar.pose("left", 1).art,
+            avatar.pose("left", 0).art,
+            "walk frame should differ from idle"
+        );
+    }
+
+    #[test]
+    fn mushroom_has_walk_variants() {
+        let data = Data::load().expect("assets");
+        let mushy = data.opponent("mushroom_baby").expect("mushroom_baby");
+        assert!(mushy.variants.contains_key("primary"));
+        assert!(mushy.variants.contains_key("a"));
+        assert!(mushy.variants.contains_key("b"));
+    }
+
+    #[test]
+    fn triggers_need_the_right_row() {
+        let data = Data::load().expect("assets");
+        assert!(data.active_trigger(58, 55).is_some(), "shop on Ave A");
+        assert!(
+            data.active_trigger(58, 15).is_none(),
+            "same x on Main Street must not open the shop"
+        );
+        assert!(data.active_trigger(130, 55).is_some(), "Mushy's door");
+        assert!(data.active_trigger(130, 75).is_none(), "wrong avenue");
     }
 }

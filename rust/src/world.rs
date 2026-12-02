@@ -10,21 +10,22 @@ use serde::{Deserialize, Serialize};
 
 use crate::canvas::{Canvas, BORDER, BRIGHT_GREEN, BROWN, CYAN, DIM, GREEN, RED, WHITE, YELLOW};
 use crate::data::Data;
+use crate::depth;
 
 pub const SCREEN_W: i32 = 100;
 pub const SCREEN_H: i32 = 30;
-const WORLD_W: i32 = 240;
-const HOUSE_Y: i32 = 6;
-const GROUND_Y: i32 = 16;
-const PLAYER_Y: i32 = 19;
-const DOOR_HOUSE_X: i32 = 118;
-const DOOR_X: i32 = DOOR_HOUSE_X + 12;
-const DOOR_RANGE: i32 = 7;
+pub const WORLD_W: i32 = 1100;
+pub const DOOR_X: i32 = 130;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Player {
     pub name: String,
     pub x: i32,
+    /// Depth stop (5..200, step 5). Address and triggers depend on this.
+    #[serde(default = "default_row")]
+    pub row: i32,
+    #[serde(default = "default_avatar")]
+    pub avatar: String,
     pub hp: i32,
     pub max_hp: i32,
     pub mp: i32,
@@ -86,6 +87,8 @@ impl Default for Player {
         Player {
             name: "Arin".into(),
             x: 20,
+            row: 15,
+            avatar: "player_01".into(),
             hp: 20,
             max_hp: 20,
             mp: 10,
@@ -194,40 +197,17 @@ fn default_mushy_mp() -> i32 {
     6
 }
 
-pub fn address(x: i32) -> String {
-    if x < 30 {
-        "Main Street".into()
-    } else if x < 170 {
-        format!("#{} Ave A", 1 + (x - 30) / 14)
-    } else if x < 214 {
-        "Ave B".into()
-    } else {
-        "Ave C".into()
-    }
+fn default_row() -> i32 {
+    15
 }
 
-pub fn near_door(player_x: i32) -> bool {
-    (player_x - DOOR_X).abs() <= DOOR_RANGE
+fn default_avatar() -> String {
+    "player_01".to_string()
 }
 
-/// The east end of the avenue, where a second, optional fight waits.
-pub fn near_roaming(player_x: i32) -> bool {
-    player_x >= 176
-}
-
-/// The west end of the street, where the player can rest.
-pub fn near_home(player_x: i32) -> bool {
-    player_x <= 28
-}
-
-/// The general store on Ave A.
-pub fn near_shop(player_x: i32) -> bool {
-    (player_x - 58).abs() <= 7
-}
-
-/// The temple on Ave A, where followers fuse.
-pub fn near_temple(player_x: i32) -> bool {
-    (player_x - 94).abs() <= 7
+/// Address comes from depth, as in travel_v01, not from x.
+pub fn address(row: i32) -> String {
+    depth::address(row)
 }
 
 /// What the counter stocks. Ids refer to `items.json`.
@@ -344,35 +324,59 @@ fn hash(x: i32, y: i32) -> u32 {
     h ^ (h >> 16)
 }
 
-fn draw_player(canvas: &mut Canvas, x: i32, y: i32) {
-    canvas.text(x, y, " o ", (240, 210, 170));
-    canvas.text(x, y + 1, "/|\\", (120, 180, 220));
-    canvas.text(x, y + 2, "/ \\", (200, 190, 170));
+pub struct StreetView<'a> {
+    pub camera_x: i32,
+    pub facing: &'a str,
+    pub step: u8,
+    pub blink: bool,
+    pub prompt: Option<String>,
 }
 
-fn draw_mushy(canvas: &mut Canvas, x: i32, y: i32) {
-    canvas.text(x, y, " .-. ", (220, 160, 150));
-    canvas.text(x, y + 1, "(o o)", (240, 210, 200));
-    canvas.text(x, y + 2, " `-' ", (200, 150, 140));
-    canvas.text(x, y + 3, "/   \\", (160, 120, 110));
+fn put_sprite(
+    canvas: &mut Canvas,
+    data: &Data,
+    x: i32,
+    feet: i32,
+    art: &[String],
+    mask: &[String],
+    fallback: (u8, u8, u8),
+    blink: bool,
+) {
+    if art.is_empty() {
+        return;
+    }
+    let width = art.iter().map(|r| r.chars().count()).max().unwrap_or(0) as i32;
+    let mut rows: Vec<String> = art.to_vec();
+    if blink {
+        for row in &mut rows {
+            *row = row.replace('◎', "·");
+        }
+    }
+    let y = feet - (rows.len() as i32 - 1);
+    canvas.sprite(x - width / 2, y, &rows, mask, &data.colors, fallback);
 }
 
-/// Draw the whole street. `camera` is derived from the player.
-pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_prompt: bool) {
+/// Draw the whole street. `camera` comes from the view so it can ease.
+pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, view: &StreetView) {
     canvas.clear();
-    let camera = (player.x - 40).clamp(0, WORLD_W - SCREEN_W);
+    let camera = view.camera_x.clamp(0, WORLD_W - SCREEN_W);
+    let horizon = depth::horizon(player.row);
+    let house_bottom = horizon + 6;
+    let road_top = (house_bottom + 7).min(24);
+    let feet = (road_top - 1).min(24);
 
     // Sky: a few clouds sliding at half camera speed.
-    for (i, wx) in [12, 58, 104, 150, 196].iter().enumerate() {
+    for (i, wx) in [12, 108, 204, 300, 396, 492, 588, 684].iter().enumerate() {
         let sx = wx - camera / 2;
         if sx > -20 && sx < SCREEN_W {
-            if let Some(cloud) = data.obj(if i % 2 == 0 {
+            let id = if i % 2 == 0 {
                 "cloud_small_1"
             } else {
                 "cloud_small_2"
-            }) {
+            };
+            if let Some(cloud) = data.obj(id) {
                 canvas.sprite(
-                    sx + i as i32,
+                    sx,
                     1 + (i as i32 % 2),
                     &cloud.art,
                     &cloud.mask,
@@ -385,94 +389,150 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
 
     // Treeline behind the houses.
     if let Some(tree) = data.obj("tree_large") {
-        for wx in [0, 34, 70, 106, 142, 178, 214] {
+        let mut wx = 24;
+        while wx < WORLD_W {
             let sx = wx - camera;
             if sx > -14 && sx < SCREEN_W {
-                canvas.sprite(sx, 8, &tree.art, &tree.mask, &data.colors, GREEN);
+                canvas.sprite(
+                    sx,
+                    house_bottom - 9,
+                    &tree.art,
+                    &tree.mask,
+                    &data.colors,
+                    GREEN,
+                );
             }
+            wx += 36;
         }
     }
 
-    // Houses. The art is 25x10; six of them fit across the walkable street.
+    // Houses across the whole avenue; culled by camera and by avenue row.
+    // The doors that matter (shop 58, temple 94, Mushy 130) live on Ave A, so
+    // their houses must be on row 55; the roaming area is on Ave B.
     if let Some(house) = data.obj("house") {
-        for wx in [10, 46, 82, 118, 154, 190] {
+        let mut wx = 10;
+        while wx < WORLD_W {
+            let avenue_row = match wx {
+                46 | 82 | 118 => 55,
+                190 => 75,
+                _ => 15,
+            };
             let sx = wx - camera;
-            if sx > -26 && sx < SCREEN_W {
-                canvas.sprite(sx, HOUSE_Y, &house.art, &house.mask, &data.colors, BROWN);
-                // A warm door light in the middle of each facade.
-                canvas.put(sx + 12, HOUSE_Y + 7, '◎', (240, 200, 120));
+            if sx > -26 && sx < SCREEN_W && (avenue_row - player.row).abs() <= 20 {
+                canvas.sprite(
+                    sx,
+                    house_bottom - 10,
+                    &house.art,
+                    &house.mask,
+                    &data.colors,
+                    BROWN,
+                );
+                canvas.put(sx + 12, house_bottom - 3, '◎', (240, 200, 120));
             }
+            wx += 36;
         }
     }
 
-    // Ground texture and road.
-    for y in GROUND_Y..SCREEN_H {
+    // Ground texture and road, all relative to the depth horizon.
+    for y in house_bottom..SCREEN_H {
         for x in 0..SCREEN_W {
             let wx = x + camera;
-            if y < 23 {
-                let h = hash(wx / 2, y);
-                if h % 13 == 0 {
-                    canvas.put(x, y, '~', (78, 140, 78));
-                } else if h % 41 == 0 {
-                    canvas.put(x, y, '·', (120, 180, 120));
-                } else {
-                    canvas.put(x, y, '·', (42, 74, 42));
-                }
-            } else if y < 27 {
-                let h = hash(wx, y);
-                canvas.put(x, y, if h % 17 == 0 { '·' } else { '░' }, (86, 74, 58));
+            let h = hash(wx / 2, y);
+            if h % 13 == 0 {
+                canvas.put(x, y, '~', (78, 140, 78));
+            } else if h % 41 == 0 {
+                canvas.put(x, y, '·', (120, 180, 120));
+            } else {
+                canvas.put(x, y, '·', (42, 74, 42));
             }
         }
     }
-    // Road edges.
-    for x in 0..SCREEN_W {
-        canvas.put(x, 23, '─', (120, 100, 78));
-        canvas.put(x, 26, '─', (120, 100, 78));
-    }
-    // Centre line dashes.
-    for x in 0..SCREEN_W {
-        let wx = x + camera;
-        if (wx / 3) % 4 == 0 {
-            canvas.put(x, 24, '─', (160, 140, 100));
+    let road_bottom = (road_top + 3).min(27);
+    for y in road_top..=road_bottom {
+        for x in 0..SCREEN_W {
+            let wx = x + camera;
+            let h = hash(wx, y);
+            canvas.put(x, y, if h % 17 == 0 { '·' } else { '░' }, (86, 74, 58));
         }
     }
+    if road_top < SCREEN_H {
+        canvas.hline(0, road_top, SCREEN_W, '─', (120, 100, 78));
+    }
+    if road_bottom < SCREEN_H {
+        canvas.hline(0, road_bottom, SCREEN_W, '─', (120, 100, 78));
+    }
 
-    // Scenery in front of the houses.
+    // Foreground flowers by the house line.
     if let Some(bush) = data.obj("flower_box_small") {
-        for wx in [20, 56, 128, 164, 200] {
+        let mut wx = 20;
+        while wx < WORLD_W {
             let sx = wx - camera;
             if sx > -8 && sx < SCREEN_W {
-                canvas.sprite(sx, 15, &bush.art, &bush.mask, &data.colors, GREEN);
+                canvas.sprite(
+                    sx,
+                    house_bottom - 1,
+                    &bush.art,
+                    &bush.mask,
+                    &data.colors,
+                    GREEN,
+                );
             }
+            wx += 36;
         }
     }
 
-    // Mushy waits by the door.
-    let mushy_sx = DOOR_X - 8 - camera;
-    if mushy_sx > -6 && mushy_sx < SCREEN_W {
-        draw_mushy(canvas, mushy_sx, PLAYER_Y);
+    // Mushy waits by the door, using the same art as battle.
+    let form = if player.mushy_evolved {
+        "mushroom_teen"
+    } else {
+        "mushroom_baby"
+    };
+    if let Some(mushy) = data.opponent(form) {
+        let frame = match view.step {
+            1 => "a",
+            2 => "b",
+            _ => "primary",
+        };
+        let (art, mask) = match mushy.variants.get(frame) {
+            Some(s) => (&s.art, &s.mask),
+            None => (&mushy.art, &mushy.mask),
+        };
+        put_sprite(
+            canvas,
+            data,
+            DOOR_X - 14 - camera,
+            feet,
+            art,
+            mask,
+            WHITE,
+            false,
+        );
     }
 
-    // Player.
-    draw_player(canvas, player.x - camera, PLAYER_Y);
-
-    // Address readout, the way `travel_v01` shows it.
-    let addr = format!("[ {} ]", address(player.x));
-    canvas.text_center(0, &addr, YELLOW);
-    if show_prompt && near_door(player.x) {
-        canvas.text_center(27, "[ A / Knock ]", BRIGHT_GREEN);
-    } else if show_prompt
-        && near_roaming(player.x)
-        && (!player.roaming_done || (player.quest_01c_started && !player.quest_01c_done))
+    // Player avatar, data-driven with facings and step frames.
+    if let Some(avatar) = data
+        .avatar(&player.avatar)
+        .or_else(|| data.avatars.values().next())
     {
-        let prompt = if player.roaming_done {
-            "[ A / Seek Crows ]"
-        } else {
-            "[ A / Investigate ]"
-        };
+        let sprite = avatar.pose(view.facing, view.step);
+        put_sprite(
+            canvas,
+            data,
+            player.x - camera,
+            feet,
+            &sprite.art,
+            &sprite.mask,
+            WHITE,
+            view.blink,
+        );
+    }
+
+    // Address readout from depth.
+    let addr = format!("[ {} ]", address(player.row));
+    canvas.text_center(0, &addr, YELLOW);
+
+    if let Some(prompt) = &view.prompt {
         canvas.text_center(27, prompt, BRIGHT_GREEN);
-    } else if show_prompt && near_home(player.x) {
-        canvas.text_center(27, "[ A / Rest ]", BRIGHT_GREEN);
     }
 
     // HUD.
@@ -485,12 +545,12 @@ pub fn draw_street(canvas: &mut Canvas, data: &Data, player: &Player, show_promp
         ),
         WHITE,
     );
-    canvas.text(
-        1,
-        29,
-        "arrows move   A confirm   S back   M journal   Q quit",
-        DIM,
-    );
+    let hint = if player.stat_points > 0 {
+        "arrows move   A confirm   M journal   P points   Q quit"
+    } else {
+        "arrows move   A confirm   S back   M journal   Q quit"
+    };
+    canvas.text(1, 29, hint, DIM);
     let weapon = match player.weapon.as_str() {
         "staff" => " · Staff",
         "club" => " · Club",

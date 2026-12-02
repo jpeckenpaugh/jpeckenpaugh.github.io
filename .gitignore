@@ -4,3 +4,5 @@ venv/
 
 /rust/target/
 /saves/rust-slot1.json
+
+**/.DS_Store

@@ -6,10 +6,10 @@ Prepared: 2026-12-02
 Scope: `/Users/jarad/git/jpeckenpaugh.github.io`  
 Constraint: use the parts that exist today; markdown only; no runtime code changes in this pass.
 
-> **Update.** A Rust terminal slice now exists (`rust/`, 20 tests, runnable loop).
+> **Update.** A Rust terminal slice now exists (`rust/`, 28 tests, runnable loop).
 > The Python-original plans below still apply to the `docs/app` line. §9 is the
 > plan for bringing the high-value world/art pieces into the Rust build before
-> adding any new islands or space.
+> adding any new islands or space. **R1–R7 landed 2026-12-02**; see §9.7.
 
 ---
 
@@ -791,14 +791,14 @@ No time estimates. Each slice ships, is captured, and deletes what it replaces.
 
 ### 9.5 Acceptance for "parity done"
 
-- [ ] Player is the 10×7 data avatar with left/right/up/down facings and walk frames.
-- [ ] Mushy in the street and in battle is the same `mushroom_baby`/`mushroom_teen` art.
-- [ ] `row` persists; up/down travels 5-row stops with wrap; address follows depth.
-- [ ] Doors/triggers require the correct row and x; `overworld.json` is the source.
-- [ ] World is 1,100 wide; camera eases; props cull by depth.
-- [ ] `cargo test` includes the depth fixture and avatar/trigger tests.
-- [ ] Capture matrix committed under `reports/playtest-*`.
-- [ ] No hand-typed player or mushroom glyph remains in `rust/src`.
+- [x] Player is the 10×7 data avatar with left/right/up/down facings and walk frames.
+- [x] Mushy in the street and in battle is the same `mushroom_baby`/`mushroom_teen` art.
+- [x] `row` persists; up/down travels 5-row stops with wrap; address follows depth.
+- [x] Doors/triggers require the correct row and x; `overworld.json` is the source.
+- [x] World is 1,100 wide; camera eases; props cull by depth.
+- [x] `cargo test` includes the depth fixture and avatar/trigger tests.
+- [x] Capture matrix committed under `reports/playtest-*`.
+- [x] No hand-typed player or mushroom glyph remains in `rust/src`.
 
 ### 9.6 Risks
 
@@ -809,3 +809,26 @@ No time estimates. Each slice ships, is captured, and deletes what it replaces.
 | Depth fixture drifts from `cottage_v04` | Generate from the Python functions once, commit the JSON, test both directions |
 | Camera easing + 1,100 width hides triggers | Add a debug overlay (x/row) behind a flag during R4–R5 |
 | Scope creep into NPC AI | R6 is explicitly optional flavour; stop at R5 if the feel is enough |
+
+
+### 9.7 Status — R1–R7 landed (2026-12-02)
+
+| Slice | Result |
+|---|---|
+| R1 | `players.json` 10×7 avatar, 4 facings × 3 poses, blink; scene re-anchored for the taller body |
+| R2 | One Mushy: street and battle both use `mushroom_baby` variants (`a`/`primary`/`b`) and `mushroom_teen` after fusion |
+| R3 | `depth.rs` mirrors `cottage_v04` (sky/window math, 5-row stops, wrap); address is depth-based; horizon/ground/road shift with depth |
+| R4 | `docs/data/overworld.json`; `active_trigger(x,row)` requires both radii; shop/temple/door live on Ave A, roaming on Ave B |
+| R5 | 1,100-wide avenue, eased camera, depth-assigned houses culled by row |
+| R6 | Blink, left/right/back/front facings, walking step frames |
+| R7 | `scripts/capture_rust.py` scenarios, 9 parity screenshots, README, 28 tests |
+
+Deviations from the first draft:
+
+- Depth is a **staged projection**: the horizon/ground/road band shifts and
+  houses cull by avenue row, but sprites are not re-scaled per depth.
+- NPC wander, hat-band recolouring, burrow/frown, and pebble throwing remain
+  out of scope (§9.3 R6 marks them optional).
+- Battle Mushy keeps the base art (same family as the street variants).
+- `legacy/data` is still read at runtime to supply avatar facings and mushroom
+  variants that `docs/data` does not contain; the loader merges both.

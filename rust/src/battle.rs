@@ -585,7 +585,7 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     };
     if let Some(mushy) = data.opponent(form) {
         let h = mushy.art.len() as i32;
-        canvas.sprite(6, 16 - h, &mushy.art, &mushy.mask, &data.colors, WHITE);
+        canvas.sprite(16, 16 - h, &mushy.art, &mushy.mask, &data.colors, WHITE);
     }
 
     // Left: commands + party status. Right: log. They do not overlap.

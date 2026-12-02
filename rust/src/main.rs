@@ -15,10 +15,11 @@
 mod battle;
 mod canvas;
 mod data;
+mod depth;
 mod world;
 
 use std::io::{stdout, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossterm::cursor::{Hide, MoveTo, Show};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
@@ -33,8 +34,8 @@ use canvas::Canvas;
 use data::Data;
 use world::{
     address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_levelup, draw_shop,
-    draw_street, draw_title, draw_victory, menu_entries, near_door, near_home, near_roaming,
-    near_shop, near_temple, Dialog, Player, SCREEN_H, SCREEN_W, SHOP_STOCK,
+    draw_street, draw_title, draw_victory, menu_entries, Dialog, Player, StreetView, SCREEN_H,
+    SCREEN_W, SHOP_STOCK, WORLD_W,
 };
 
 enum AfterDialog {
@@ -90,16 +91,76 @@ fn main() -> std::io::Result<()> {
     let mut state = State::Title { selection: 0 };
     let mut canvas = Canvas::new(SCREEN_W, SCREEN_H);
     let mut dirty = true;
+    let mut camera_x: f32 = 0.0;
+    let mut facing: &'static str = "front";
+    let mut step: u8 = 0;
+    let mut moving_until = Instant::now();
+    let mut next_step = Instant::now();
+    let mut blink = false;
+    let mut next_blink = Instant::now();
 
     loop {
         let has_save = save_path.exists();
+        let now = Instant::now();
+
+        // Camera easing and sprite animation run on the poll timeout.
+        let target = (player.x as f32 - 40.0).clamp(0.0, (WORLD_W - SCREEN_W) as f32);
+        if (camera_x - target).abs() > 0.01 {
+            camera_x += (target - camera_x).clamp(-2.0, 2.0);
+            dirty = true;
+        }
+        if now < moving_until {
+            if now >= next_step {
+                step = if step == 1 { 2 } else { 1 };
+                next_step = now + Duration::from_millis(120);
+                dirty = true;
+            }
+        } else if step != 0 {
+            step = 0;
+            dirty = true;
+        }
+        if now >= next_blink {
+            blink = !blink;
+            next_blink = now
+                + if blink {
+                    Duration::from_millis(130)
+                } else {
+                    Duration::from_secs(4)
+                };
+            dirty = true;
+        }
 
         if dirty {
+            let trigger = data.active_trigger(player.x, player.row);
+            let prompt = trigger.map(|t| match t.kind.as_str() {
+                "roaming" => {
+                    if player.quest_01d_done || player.roaming_done {
+                        "[ A / Seek Crows ]".to_string()
+                    } else {
+                        "[ A / Investigate ]".to_string()
+                    }
+                }
+                _ => format!("[ A / {} ]", t.prompt),
+            });
+            let view = StreetView {
+                camera_x: camera_x.round() as i32,
+                facing,
+                step,
+                blink,
+                prompt,
+            };
+            let quiet = StreetView {
+                camera_x: view.camera_x,
+                facing,
+                step,
+                blink,
+                prompt: None,
+            };
             match &state {
                 State::Title { selection } => draw_title(&mut canvas, &data, has_save, *selection),
-                State::Street => draw_street(&mut canvas, &data, &player, true),
+                State::Street => draw_street(&mut canvas, &data, &player, &view),
                 State::Dialog { dialog, .. } => {
-                    draw_street(&mut canvas, &data, &player, false);
+                    draw_street(&mut canvas, &data, &player, &quiet);
                     draw_dialog(&mut canvas, dialog);
                 }
                 State::Battle { battle } => {
@@ -118,7 +179,7 @@ fn main() -> std::io::Result<()> {
                 }
                 State::Journal => draw_journal(&mut canvas, &data, &player),
                 State::WeaponChoice { cursor } => {
-                    draw_street(&mut canvas, &data, &player, false);
+                    draw_street(&mut canvas, &data, &player, &quiet);
                     draw_choice(
                         &mut canvas,
                         "Choose a Weapon",
@@ -128,7 +189,7 @@ fn main() -> std::io::Result<()> {
                     );
                 }
                 State::Victory { gp, xp } => {
-                    draw_street(&mut canvas, &data, &player, false);
+                    draw_street(&mut canvas, &data, &player, &quiet);
                     let (title, summary) = if last_tag == "training" {
                         (
                             "Crows Routed",
@@ -163,7 +224,7 @@ fn main() -> std::io::Result<()> {
                     );
                 }
                 State::Defeat => {
-                    draw_street(&mut canvas, &data, &player, false);
+                    draw_street(&mut canvas, &data, &player, &quiet);
                     draw_game_over(&mut canvas, "You wake up on the cobbles.");
                 }
             }
@@ -173,7 +234,7 @@ fn main() -> std::io::Result<()> {
             dirty = false;
         }
 
-        if !event::poll(Duration::from_millis(50))? {
+        if !event::poll(Duration::from_millis(33))? {
             continue;
         }
         dirty = true;
@@ -204,10 +265,19 @@ fn main() -> std::io::Result<()> {
                         }
                         "New Game" => {
                             player = Player::default();
+                            if let Some(avatar) = data.avatar(&player.avatar) {
+                                if !avatar.names.is_empty() {
+                                    let nanos = std::time::SystemTime::now()
+                                        .duration_since(std::time::UNIX_EPOCH)
+                                        .map(|d| d.subsec_nanos() as usize)
+                                        .unwrap_or(0);
+                                    player.name = avatar.names[nanos % avatar.names.len()].clone();
+                                }
+                            }
                             let _ = player.write(&save_path);
-                            let zh = address(130);
+                            let zh = address(55);
                             let text = format!(
-                                "You step onto Main Street with 100 GP and a name: {}. The crows have been raiding the avenue. Mushy is waiting at {}.",
+                                "You step onto Main Street with 100 GP and a name: {}. Walk down the avenue (Down arrow) to {}; the crows have been raiding it. Mushy is waiting there.",
                                 player.name, zh
                             );
                             state = State::Dialog {
@@ -224,12 +294,29 @@ fn main() -> std::io::Result<()> {
             State::Street => match key.code {
                 KeyCode::Left | KeyCode::Char('h') => {
                     player.x = (player.x - 6).max(0);
+                    facing = "left";
+                    moving_until = Instant::now() + Duration::from_millis(320);
                 }
                 KeyCode::Right | KeyCode::Char('l') => {
-                    player.x = (player.x + 6).min(238);
+                    player.x = (player.x + 6).min(WORLD_W - 2);
+                    facing = "right";
+                    moving_until = Instant::now() + Duration::from_millis(320);
+                }
+                KeyCode::Up => {
+                    player.row = depth::step_up(player.row);
+                    facing = "back";
+                    moving_until = Instant::now() + Duration::from_millis(320);
+                }
+                KeyCode::Down => {
+                    player.row = depth::step_down(player.row);
+                    facing = "front";
+                    moving_until = Instant::now() + Duration::from_millis(320);
                 }
                 KeyCode::Enter | KeyCode::Char('a') => {
-                    if near_home(player.x) {
+                    let trigger = data
+                        .active_trigger(player.x, player.row)
+                        .map(|t| t.kind.clone());
+                    if trigger.as_deref() == Some("rest") {
                         player.hp = player.max_hp;
                         player.mp = player.max_mp;
                         player.mushy_hp = player.mushy_max_hp;
@@ -243,12 +330,12 @@ fn main() -> std::io::Result<()> {
                             ),
                             after: AfterDialog::Done,
                         };
-                    } else if near_shop(player.x) {
+                    } else if trigger.as_deref() == Some("shop") {
                         state = State::Shop {
                             cursor: 0,
                             message: String::new(),
                         };
-                    } else if near_temple(player.x) {
+                    } else if trigger.as_deref() == Some("temple") {
                         if player.quest_01d_done {
                             state = State::Dialog {
                                 dialog: Dialog::new(
@@ -282,8 +369,12 @@ fn main() -> std::io::Result<()> {
                                 after: AfterDialog::Fuse,
                             };
                         }
-                    } else if near_door(player.x) {
-                        let quest = data.quest("island_01_quest_00");
+                    } else if trigger.as_deref() == Some("quest") {
+                        let quest_id = data
+                            .active_trigger(player.x, player.row)
+                            .and_then(|t| t.quest.clone())
+                            .unwrap_or_else(|| "island_01_quest_00".to_string());
+                        let quest = data.quest(&quest_id);
                         if !player.quest_done {
                             let title = quest
                                 .map(|q| q.title.clone())
@@ -292,7 +383,7 @@ fn main() -> std::io::Result<()> {
                                 .map(|q| q.dialog.join("\n\n"))
                                 .filter(|t| !t.is_empty())
                                 .unwrap_or_else(|| {
-                                    format!("You knock on {}. Mushy opens the door.", address(130))
+                                    format!("You knock on {}. Mushy opens the door.", address(55))
                                 });
                             state = State::Dialog {
                                 dialog: Dialog::new(&title, &body, 60),
@@ -361,7 +452,7 @@ fn main() -> std::io::Result<()> {
                                 after: AfterDialog::Done,
                             };
                         }
-                    } else if near_roaming(player.x)
+                    } else if trigger.as_deref() == Some("roaming")
                         && (!player.roaming_done
                             || (player.quest_01c_started && !player.quest_01c_done)
                             || player.quest_01d_done)
