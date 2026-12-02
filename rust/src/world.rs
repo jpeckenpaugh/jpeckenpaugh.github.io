@@ -44,6 +44,14 @@ pub struct Player {
     pub weapon: String,
     #[serde(default = "default_atk")]
     pub atk: i32,
+    #[serde(default = "default_atk")]
+    pub defense: i32,
+    /// Gear already bought, so the shop cannot sell it twice.
+    #[serde(default)]
+    pub owned: BTreeMap<String, bool>,
+    /// Beba the fairy joins after the Ave B fight and heals in battle.
+    #[serde(default)]
+    pub beba: bool,
     /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
     #[serde(default)]
     pub inventory: BTreeMap<String, i32>,
@@ -66,6 +74,9 @@ impl Default for Player {
             epilogue_done: false,
             weapon: String::new(),
             atk: 5,
+            defense: 5,
+            owned: BTreeMap::new(),
+            beba: false,
             inventory: BTreeMap::from([
                 ("mushroom_tea".to_string(), 2),
                 ("herbal_tea".to_string(), 1),
@@ -164,6 +175,50 @@ pub fn near_roaming(player_x: i32) -> bool {
 /// The west end of the street, where the player can rest.
 pub fn near_home(player_x: i32) -> bool {
     player_x <= 28
+}
+
+/// The general store on Ave A.
+pub fn near_shop(player_x: i32) -> bool {
+    (player_x - 58).abs() <= 7
+}
+
+/// What the counter stocks. Ids refer to `items.json`.
+pub const SHOP_STOCK: [&str; 8] = [
+    "mushroom_tea",
+    "herbal_tea",
+    "elixir",
+    "cloth_robe",
+    "iron_ring",
+    "iron_sword",
+    "wood_shield",
+    "leather_armor",
+];
+
+impl Player {
+    /// Buy one unit from the shop. Consumables stack; gear is one-time and
+    /// applies its bonus immediately.
+    pub fn buy(&mut self, def: &crate::data::ItemDef) -> Result<String, String> {
+        if def.price <= 0 {
+            return Err("Not for sale.".into());
+        }
+        if self.gp < def.price {
+            return Err(format!("Need {} GP.", def.price));
+        }
+        if def.kind == "gear" {
+            if self.owned.contains_key(&def.id) {
+                return Err(format!("{} is already yours.", def.name));
+            }
+            self.gp -= def.price;
+            self.owned.insert(def.id.clone(), true);
+            self.atk += def.atk;
+            self.defense += def.defense;
+            Ok(format!("Equipped {}.", def.name))
+        } else {
+            self.gp -= def.price;
+            *self.inventory.entry(def.id.clone()).or_insert(0) += 1;
+            Ok(format!("Bought {}.", def.name))
+        }
+    }
 }
 
 fn hash(x: i32, y: i32) -> u32 {
@@ -368,6 +423,58 @@ pub fn draw_choice(canvas: &mut Canvas, title: &str, text: &str, options: &[&str
     }
 }
 
+pub fn draw_shop(canvas: &mut Canvas, data: &Data, player: &Player, cursor: usize, message: &str) {
+    canvas.clear();
+    let w = 88;
+    let h = 24;
+    let x = (SCREEN_W - w) / 2;
+    let y = 3;
+    canvas.frame(x, y, w, h, "General Store", BORDER);
+    canvas.text(x + w - 18, y + 1, &format!("GP {}", player.gp), YELLOW);
+
+    for (i, id) in SHOP_STOCK.iter().enumerate() {
+        let Some(def) = data.item(id) else { continue };
+        let row = y + 3 + i as i32;
+        let owned = player.owned.contains_key(*id);
+        let label = format!(
+            "{:<18} {:>3} GP   {}",
+            def.name,
+            def.price,
+            if def.kind == "gear" {
+                format!("+{} ATK +{} DEF", def.atk, def.defense)
+            } else {
+                format!("+{} HP +{} MP", def.hp, def.mp)
+            }
+        );
+        let color = if i == cursor {
+            YELLOW
+        } else if owned {
+            DIM
+        } else {
+            WHITE
+        };
+        let prefix = if i == cursor { ">" } else { " " };
+        canvas.text(x + 3, row, &format!("{}{}", prefix, label), color);
+        if owned {
+            canvas.text(x + w - 8, row, "owned", DIM);
+        }
+    }
+
+    let selected = SHOP_STOCK.get(cursor).and_then(|id| data.item(id));
+    let desc_y = y + 14;
+    if let Some(def) = selected {
+        let wrapped = Dialog::new("", &def.desc, (w - 6) as usize);
+        if let Some(page) = wrapped.pages.first() {
+            for (i, line) in page.iter().enumerate() {
+                canvas.text(x + 3, desc_y + i as i32, line, DIM);
+            }
+        }
+    }
+
+    canvas.text(x + 3, y + h - 3, message, (232, 160, 120));
+    canvas.text_center(y + h - 2, "[ A / Buy    S / Leave ]", DIM);
+}
+
 pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
     canvas.clear();
     let w = 86;
@@ -387,6 +494,7 @@ pub fn draw_journal(canvas: &mut Canvas, data: &Data, player: &Player) {
         format!("HP       {}/{}", player.hp, player.max_hp),
         format!("MP       {}/{}", player.mp, player.max_mp),
         format!("ATK      {}", player.atk),
+        format!("DEF      {}", player.defense),
         format!("GP       {}", player.gp),
         format!("XP       {}", player.xp),
         format!("Weapon   {}", weapon),
@@ -513,4 +621,57 @@ pub fn panel(
     color: (u8, u8, u8),
 ) {
     canvas.frame(x, y, w, h, title, color);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::ItemDef;
+
+    fn item(id: &str, kind: &str, price: i32, atk: i32, defense: i32) -> ItemDef {
+        ItemDef {
+            id: id.to_string(),
+            name: id.to_string(),
+            kind: kind.to_string(),
+            hp: 0,
+            mp: 0,
+            atk,
+            defense,
+            price,
+            desc: String::new(),
+        }
+    }
+
+    #[test]
+    fn gear_applies_once_and_costs_gold() {
+        let mut p = Player::default();
+        p.gp = 50;
+        let sword = item("iron_sword", "gear", 25, 2, 0);
+        assert!(p.buy(&sword).is_ok());
+        assert_eq!(p.gp, 25);
+        assert_eq!(p.atk, 7);
+        assert!(p.buy(&sword).is_err(), "gear must not stack");
+        assert_eq!(p.gp, 25);
+    }
+
+    #[test]
+    fn consumables_stack() {
+        let mut p = Player::default();
+        p.gp = 10;
+        let tea = item("mushroom_tea", "healing", 5, 0, 0);
+        assert!(p.buy(&tea).is_ok());
+        assert!(p.buy(&tea).is_ok());
+        assert_eq!(p.inventory["mushroom_tea"], 4);
+        assert_eq!(p.gp, 0);
+    }
+
+    #[test]
+    fn cannot_afford() {
+        let mut p = Player::default();
+        p.gp = 1;
+        let tea = item("mushroom_tea", "healing", 5, 0, 0);
+        assert!(p.buy(&tea).is_err());
+        assert_eq!(p.gp, 1);
+        assert!(!p.inventory.contains_key("mushroom_tea") || p.inventory["mushroom_tea"] == 2);
+    }
 }

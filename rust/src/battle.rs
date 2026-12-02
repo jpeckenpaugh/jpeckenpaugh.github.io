@@ -140,6 +140,7 @@ impl Battle {
             .inventory
             .keys()
             .filter_map(|id| data.item(id).cloned())
+            .filter(|d| d.hp > 0 || d.mp > 0)
             .collect();
         item_defs.sort_by(|a, b| a.name.cmp(&b.name));
         let mut b = Battle {
@@ -400,6 +401,26 @@ impl Battle {
             self.push_log(format!("Mushy strikes {} for {} damage.", name, dmg));
         }
 
+        if player.beba {
+            let p_missing = player.max_hp - player.hp;
+            let m_missing = self.mushy_max_hp - self.mushy_hp;
+            if p_missing >= m_missing && p_missing > 0 {
+                let healed = 3.min(p_missing);
+                player.hp += healed;
+                self.push_log(format!(
+                    "Beba sprinkles fairy dust. {} recovers {} HP.",
+                    player.name, healed
+                ));
+            } else if m_missing > 0 {
+                let healed = 3.min(m_missing);
+                self.mushy_hp += healed;
+                self.push_log(format!(
+                    "Beba sprinkles fairy dust. Mushy recovers {} HP.",
+                    healed
+                ));
+            }
+        }
+
         if self.enemies.iter().all(|e| !e.alive()) {
             self.phase = Phase::Victory;
             player.gp += self.reward_gp;
@@ -437,7 +458,12 @@ impl Battle {
             }
             let hit_player = self.rng.range(100) < 70 || self.mushy_hp <= 0;
             let atk = self.enemies[idx].atk;
-            let dmg = Self::damage(atk, if hit_player { 5 } else { 4 }, &mut self.rng, 1);
+            let dmg = Self::damage(
+                atk,
+                if hit_player { player.defense } else { 4 },
+                &mut self.rng,
+                1,
+            );
             if hit_player {
                 player.hp -= dmg;
                 self.push_log(format!(
@@ -559,6 +585,9 @@ pub fn draw_battle(canvas: &mut Canvas, data: &Data, battle: &Battle, player: &P
     canvas.text(3, 18, "MP", BLUE);
     canvas.bar(6, 18, 12, player.mp, player.max_mp, BLUE);
     canvas.text(19, 18, &format!("{}/{}", player.mp, player.max_mp), WHITE);
+    if player.beba {
+        canvas.text(26, 18, "Beba✚", (232, 160, 220));
+    }
 
     match battle.menu {
         Menu::Commands => {
@@ -804,6 +833,19 @@ mod tests {
         b.confirm(&mut player);
         assert_eq!(player.mp, 10, "no staff means no MP spend");
         assert!(b.log.iter().any(|l| l.contains("no spells")));
+    }
+
+    #[test]
+    fn beba_heals_during_a_turn() {
+        let (_data, mut player, mut b) = setup(1);
+        player.beba = true;
+        player.hp = 10;
+        b.mushy_hp = 10;
+        b.confirm(&mut player);
+        assert!(
+            b.log.iter().any(|l| l.contains("Beba")),
+            "Beba should act when the party is hurt"
+        );
     }
 
     #[test]

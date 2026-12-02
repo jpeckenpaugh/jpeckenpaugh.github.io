@@ -43,6 +43,11 @@ fight (`[ A / Investigate ]`).
 - Home at the west end: `A` rests to full HP/MP.
 - After quest 00, knocking again plays `island_01_quest_01a`'s follow-up
   dialog (the "Once upon a time..." thank-you scene) once, then a short summary.
+- Shop on Ave A (`[ A / Shop ]`): consumables stack; gear is one-time and
+  applies stats immediately (Cloth Robe, Iron Ring, Iron Sword, Wood Shield,
+  Leather Armor). Prices and bonuses come from `items.json`.
+- Beba the fairy (from `followers.json`) joins after the Ave B fight and heals
+  the most-hurt party member for 3 HP each turn.
 - Journal (`M`): name, level, HP/MP, ATK, GP, XP, weapon, quest title with
   active/complete text from `quests.json`, and carried items.
 - Weapon choice at the door: the **Mycostaff** (+10 max MP, unlocks Magic Spark
@@ -66,8 +71,9 @@ fight (`[ A / Investigate ]`).
 cd rust && cargo test
 ```
 
-Eight tests cover the damage floor, target cycling (skipping dead enemies),
-MP costs, healing caps at max HP, item consumption, staff-gated spells, battle
+Thirteen tests cover the damage floor, target cycling (skipping dead enemies),
+MP costs, healing caps at max HP, item consumption, staff-gated spells, shop
+purchases (gear once, consumables stack, affordability), Beba's heal, battle
 termination/rewards, and that the encounter is driven by `quests.json`.
 The weapon choice itself is covered by the capture harness rather than a unit
 test, because it lives in the state machine.
@@ -92,6 +98,7 @@ without platform assumptions, so they can move behind a `Platform` trait (and
 
 ## Known gaps
 
+- No equipment slots yet: gear adds stats on purchase and stays equipped.
 - One quest, one map slice. The quest trial is a single crow; the optional Ave B
   fight has two, which is where target selection is exercised in normal play.
 - Rest fully heals; there is no day/night or food economy yet.

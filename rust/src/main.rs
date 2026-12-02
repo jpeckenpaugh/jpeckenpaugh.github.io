@@ -32,9 +32,9 @@ use battle::{draw_battle, draw_defeat_overlay, draw_victory_overlay, Battle, Pha
 use canvas::Canvas;
 use data::Data;
 use world::{
-    address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_street, draw_title,
-    draw_victory, menu_entries, near_door, near_home, near_roaming, Dialog, Player, SCREEN_H,
-    SCREEN_W,
+    address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_shop, draw_street,
+    draw_title, draw_victory, menu_entries, near_door, near_home, near_roaming, near_shop, Dialog,
+    Player, SCREEN_H, SCREEN_W, SHOP_STOCK,
 };
 
 enum AfterDialog {
@@ -53,6 +53,7 @@ enum State {
     Dialog { dialog: Dialog, after: AfterDialog },
     Battle { battle: Battle },
     WeaponChoice { cursor: usize },
+    Shop { cursor: usize, message: String },
     Journal,
     Victory { gp: i32, xp: i32 },
     Defeat,
@@ -106,6 +107,9 @@ fn main() -> std::io::Result<()> {
                     } else if battle.phase == Phase::Defeat {
                         draw_defeat_overlay(&mut canvas);
                     }
+                }
+                State::Shop { cursor, message } => {
+                    draw_shop(&mut canvas, &data, &player, *cursor, message)
                 }
                 State::Journal => draw_journal(&mut canvas, &data, &player),
                 State::WeaponChoice { cursor } => {
@@ -217,6 +221,11 @@ fn main() -> std::io::Result<()> {
                                 60,
                             ),
                             after: AfterDialog::Done,
+                        };
+                    } else if near_shop(player.x) {
+                        state = State::Shop {
+                            cursor: 0,
+                            message: String::new(),
                         };
                     } else if near_door(player.x) {
                         let quest = data.quest("island_01_quest_00");
@@ -334,6 +343,7 @@ fn main() -> std::io::Result<()> {
                             let xp = battle.reward_xp;
                             if last_tag == "roaming" {
                                 player.roaming_done = true;
+                                player.beba = true;
                             }
                             let _ = player.write(&save_path);
                             state = State::Victory { gp, xp };
@@ -375,6 +385,28 @@ fn main() -> std::io::Result<()> {
                     state = State::Battle { battle };
                 }
                 KeyCode::Esc => state = State::Street,
+                _ => {}
+            },
+            State::Shop { cursor, message } => match key.code {
+                KeyCode::Up => *cursor = cursor.saturating_sub(1),
+                KeyCode::Down => {
+                    if *cursor + 1 < SHOP_STOCK.len() {
+                        *cursor += 1;
+                    }
+                }
+                KeyCode::Enter | KeyCode::Char('a') => {
+                    let id = SHOP_STOCK[*cursor];
+                    if let Some(def) = data.item(id) {
+                        match player.buy(def) {
+                            Ok(text) => {
+                                *message = text;
+                                let _ = player.write(&save_path);
+                            }
+                            Err(text) => *message = text,
+                        }
+                    }
+                }
+                KeyCode::Char('s') | KeyCode::Esc => state = State::Street,
                 _ => {}
             },
             State::Journal => {

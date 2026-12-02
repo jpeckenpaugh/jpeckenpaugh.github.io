@@ -34,8 +34,12 @@ pub struct Opponent {
 pub struct ItemDef {
     pub id: String,
     pub name: String,
+    pub kind: String,
     pub hp: i32,
     pub mp: i32,
+    pub atk: i32,
+    pub defense: i32,
+    pub price: i32,
     pub desc: String,
 }
 
@@ -154,16 +158,17 @@ impl Data {
         if let Ok(json) = read("items.json") {
             if let Some(map) = json.as_object() {
                 for (k, v) in map {
-                    if v.get("hp").is_none() && v.get("mp").is_none() {
-                        continue; // equipment/quest items are not battle items yet
-                    }
                     items.insert(
                         k.clone(),
                         ItemDef {
                             id: k.clone(),
                             name: v["name"].as_str().unwrap_or(k).to_string(),
+                            kind: v["type"].as_str().unwrap_or("").to_string(),
                             hp: v["hp"].as_i64().unwrap_or(0) as i32,
                             mp: v["mp"].as_i64().unwrap_or(0) as i32,
+                            atk: v["atk"].as_i64().unwrap_or(0) as i32,
+                            defense: v["defense"].as_i64().unwrap_or(0) as i32,
+                            price: v["price"].as_i64().unwrap_or(0) as i32,
                             desc: v["desc"].as_str().unwrap_or("").to_string(),
                         },
                     );
