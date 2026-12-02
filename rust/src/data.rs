@@ -125,9 +125,15 @@ fn strings(v: &Value) -> Vec<String> {
 }
 
 fn sprite(v: &Value) -> Sprite {
+    // Current docs use `color_map`; a few legacy props use `color_mask`.
+    let mask = if v.get("color_map").is_some() {
+        strings(&v["color_map"])
+    } else {
+        strings(&v["color_mask"])
+    };
     Sprite {
         art: strings(&v["art"]),
-        mask: strings(&v["color_map"]),
+        mask,
     }
 }
 
@@ -217,6 +223,17 @@ impl Data {
             for (k, v) in map {
                 if v.get("art").is_some() {
                     objects.insert(k.clone(), sprite(v));
+                }
+            }
+        }
+        // A few props (the vial rack) only survive in the legacy art set; add
+        // missing ids without overriding the current docs sprites.
+        if let Some(legacy) = read_fallback("objects.json") {
+            if let Some(map) = legacy.as_object() {
+                for (k, v) in map {
+                    if !objects.contains_key(k) && v.get("art").is_some() {
+                        objects.insert(k.clone(), sprite(v));
+                    }
                 }
             }
         }

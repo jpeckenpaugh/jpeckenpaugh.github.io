@@ -14,6 +14,8 @@ Scenarios:
     walk    walk right, capture the side-facing step
     depth   walk down eight stops to Ave A (address follows depth)
     shop    Ave A, walk to the store, capture the prompt and the shop
+    houses  Ave A, walk right to the #10 vial house
+    actors  Ave A after a short walk, two frames of ambient actor motion
     battle  full quest flow: knock, dialog pages, weapon choice, battle
 
 The script backs up `saves/rust-slot1.json` so captures start from New Game and
@@ -61,6 +63,18 @@ SCENARIOS = {
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
         + [(5.0, RIGHT * 3), (5.3, RIGHT * 3), (6.1, "a")],
         [5.9, 6.8],
+    ),
+    "houses": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(4.6 + 0.12 * i, RIGHT) for i in range(14)],
+        [7.6],
+    ),
+    "actors": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(4.6, RIGHT * 4)],
+        [5.4, 7.2],
     ),
     "battle": (
         [(0.8, "a"), (1.4, "a")]

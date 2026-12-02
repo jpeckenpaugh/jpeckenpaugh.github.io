@@ -38,12 +38,34 @@ temple, and Mushy's door are. Keep going down for Ave B and the roaming fight.
   `x`, `row`, and radii. The shop at the same x on the wrong row does nothing.
 - The camera eases toward the player instead of snapping.
 
+## Scene machines
+
+The scene is composed from independent machines rather than one draw function:
+
+| Module | Responsibility |
+| --- | --- |
+| `frame.rs` | `FrameContext`: depth, sky window, horizon, camera, time |
+| `scene.rs` | The one place that knows draw order |
+| `sky.rs` | 124-row cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
+| `ground.rs` | Ground scatter + road that widens with distance; crossroads every 30 rows |
+| `houses.rs` | Per-house labels, window occupants (blink), vial/bottle objects |
+| `actors/mushroom.rs` | Patrol → frown → burrow → hidden → emerge state machine |
+| `actors/fairy.rs` | Horizontal drift, bob, flap sequence |
+| `hud.rs` | Objective line, prompt, stats band (rows 27–29 cleared first) |
+
+Houses are assigned to avenue rows and culled when you are elsewhere; the sky
+window and horizon shift with depth. The HUD objective follows quest 00's
+active/complete text.
+
 ## Art
 
 - Player: the real 10×7 avatar from `players.json`, with `front`/`back`/
   `left`/`right` facings, `idle`/`step_a`/`step_b` frames, and a blink timer.
 - Mushy: `mushroom_baby` art everywhere (street and battle), with its `a`/
   `primary`/`b` walk frames; after fusion it becomes `mushroom_teen`.
+- Ambient actors: one patrolling mushroom with a burrow cycle and one fairy
+  crossing the avenue.
+- Houses: labels `[#N Ave A]`, window occupants, and the #10 vial rack.
 - Sprites keep their `color_map` from `colors.json`; blink swaps the eye glyph.
 
 ## Data
@@ -62,7 +84,7 @@ uv run --no-project --with pyte --with pillow \
   python scripts/capture_rust.py --scenario shop --out /tmp/rust-shots
 ```
 
-Scenarios: `street`, `walk`, `depth`, `shop`, `battle`. The script backs up
+Scenarios: `street`, `walk`, `depth`, `shop`, `battle`, `houses`, `actors`. The script backs up
 `saves/rust-slot1.json` so captures always start from New Game.
 
 ## Tests
@@ -71,14 +93,17 @@ Scenarios: `street`, `walk`, `depth`, `shop`, `battle`. The script backs up
 cd rust && cargo test
 ```
 
-28 tests: depth math vs `cottage_v04` fixtures, avatar facings/frames, mushroom
-variants, 2D trigger gating, combat, items, shop, stat points, recruitment,
-fusion, and save-shaped state.
+44 tests: depth math vs `cottage_v04` fixtures, sky/road, avatar facings/frames,
+mushroom variants, 2D trigger gating, house labels, actor state machines,
+HUD objective, combat, items, shop, stat points, recruitment, fusion, and
+save-shaped state.
 
 ## Deliberate simplifications
 
 - Depth is a staged projection: the band/horizon shifts and props cull by row,
   but sprites are not re-scaled per depth like a full 3D projection.
-- No NPC wander, hat-band recolouring, burrow/frown states, or pebble throwing.
+- Pebble throwing and its HUD counters are not implemented.
+- Window occupants are center-cropped into the window openings rather than
+  redrawn at larger scale; hat-band recolouring per house is skipped.
 - Battle Mushy uses the base art (same sprite family as the street variants).
 - One questline, one avenue, one shop, one temple.

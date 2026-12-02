@@ -1,0 +1,148 @@
+//! Scene composition.
+//!
+//! The one place that knows layer order: sky → treeline → houses → ground →
+//! flowers → actors → player → HUD. Each layer is a separate call so later
+//! machines (houses, actors, HUD) can grow without touching `world` state.
+
+use crate::actors;
+use crate::canvas::{Canvas, GREEN, WHITE};
+use crate::data::Data;
+use crate::frame::FrameContext;
+use crate::ground;
+use crate::houses;
+use crate::hud;
+use crate::sky;
+use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_W, WORLD_W};
+
+pub fn draw_world(
+    canvas: &mut Canvas,
+    data: &Data,
+    player: &Player,
+    view: &StreetView,
+    ctx: &FrameContext,
+) {
+    canvas.clear();
+    draw_sky(canvas, data, ctx);
+    draw_treeline(canvas, data, ctx);
+    houses::draw(canvas, data, ctx);
+    ground::draw(canvas, data, ctx);
+    draw_flowers(canvas, data, ctx);
+    draw_actors(canvas, data, player, view, ctx);
+    draw_player(canvas, data, player, view, ctx);
+    hud::draw(canvas, data, player, view);
+}
+
+fn draw_sky(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
+    sky::draw(canvas, data, ctx);
+}
+
+fn draw_treeline(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
+    if let Some(tree) = data.obj("tree_large") {
+        let mut wx = 24;
+        while wx < WORLD_W {
+            let sx = wx - ctx.camera_x;
+            if sx > -14 && sx < SCREEN_W {
+                canvas.sprite(
+                    sx,
+                    ctx.horizon - 9,
+                    &tree.art,
+                    &tree.mask,
+                    &data.colors,
+                    GREEN,
+                );
+            }
+            wx += 36;
+        }
+    }
+}
+
+fn draw_flowers(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
+    if let Some(bush) = data.obj("flower_box_small") {
+        let mut wx = 20;
+        while wx < WORLD_W {
+            let sx = wx - ctx.camera_x;
+            if sx > -8 && sx < SCREEN_W {
+                canvas.sprite(
+                    sx,
+                    ctx.horizon - 1,
+                    &bush.art,
+                    &bush.mask,
+                    &data.colors,
+                    GREEN,
+                );
+            }
+            wx += 36;
+        }
+    }
+}
+
+/// Feet line for actors, above the ground so they read as standing on it.
+fn actors_feet(ctx: &FrameContext) -> i32 {
+    let road_top = (ctx.horizon + 7).min(24);
+    (road_top - 1).min(24)
+}
+
+fn draw_actors(
+    canvas: &mut Canvas,
+    data: &Data,
+    player: &Player,
+    view: &StreetView,
+    ctx: &FrameContext,
+) {
+    // Ambient mushroom and fairy are scene dressing; the door Mushy below is
+    // the quest NPC and stays independent of their state machines.
+    actors::draw(canvas, data, player, ctx);
+
+    // Mushy waits by the door, using the same art as battle.
+    let form = if player.mushy_evolved {
+        "mushroom_teen"
+    } else {
+        "mushroom_baby"
+    };
+    if let Some(mushy) = data.opponent(form) {
+        let frame = match view.step {
+            1 => "a",
+            2 => "b",
+            _ => "primary",
+        };
+        let (art, mask) = match mushy.variants.get(frame) {
+            Some(s) => (&s.art, &s.mask),
+            None => (&mushy.art, &mushy.mask),
+        };
+        put_sprite(
+            canvas,
+            data,
+            DOOR_X - 14 - ctx.camera_x,
+            actors_feet(ctx),
+            art,
+            mask,
+            WHITE,
+            false,
+        );
+    }
+}
+
+fn draw_player(
+    canvas: &mut Canvas,
+    data: &Data,
+    player: &Player,
+    view: &StreetView,
+    ctx: &FrameContext,
+) {
+    if let Some(avatar) = data
+        .avatar(&player.avatar)
+        .or_else(|| data.avatars.values().next())
+    {
+        let sprite = avatar.pose(view.facing, view.step);
+        put_sprite(
+            canvas,
+            data,
+            player.x - ctx.camera_x,
+            actors_feet(ctx),
+            &sprite.art,
+            &sprite.mask,
+            WHITE,
+            view.blink,
+        );
+    }
+}

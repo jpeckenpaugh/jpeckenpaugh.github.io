@@ -12,10 +12,17 @@
 //! a terminal build. The data/logic modules can move to `no_std + alloc` later
 //! if the browser build wants it.
 
+mod actors;
 mod battle;
 mod canvas;
 mod data;
 mod depth;
+mod frame;
+mod ground;
+mod houses;
+mod hud;
+mod scene;
+mod sky;
 mod world;
 
 use std::io::{stdout, Write};
@@ -98,10 +105,27 @@ fn main() -> std::io::Result<()> {
     let mut next_step = Instant::now();
     let mut blink = false;
     let mut next_blink = Instant::now();
+    let mut next_anim = Instant::now();
 
     loop {
         let has_save = save_path.exists();
         let now = Instant::now();
+
+        // The street animates on the same 33 ms tick as the input poll.
+        // Dialog/shop overlays keep drawing the street underneath, so they
+        // advance the sky too.
+        let animating = matches!(
+            state,
+            State::Street
+                | State::Dialog { .. }
+                | State::WeaponChoice { .. }
+                | State::Victory { .. }
+                | State::Defeat
+        );
+        if animating && now >= next_anim {
+            dirty = true;
+            next_anim = now + Duration::from_millis(33);
+        }
 
         // Camera easing and sprite animation run on the poll timeout.
         let target = (player.x as f32 - 40.0).clamp(0.0, (WORLD_W - SCREEN_W) as f32);
