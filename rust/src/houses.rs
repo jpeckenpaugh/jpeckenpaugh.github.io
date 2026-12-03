@@ -52,6 +52,41 @@ struct HouseLayout {
 
 thread_local! {
     static LAYOUT: RefCell<Option<HouseLayout>> = const { RefCell::new(None) };
+    static OCCUPANTS: RefCell<Option<Occupants>> = const { RefCell::new(None) };
+}
+
+struct Occupants {
+    poses: HashMap<String, OccupantPose>,
+    seeded: bool,
+    last_time: f32,
+    step_accum: f32,
+}
+
+struct OccupantPose {
+    x0: i32,
+    floor_offset: i32,
+    frame: usize,
+    facing_back: bool,
+    rng: u64,
+}
+
+impl OccupantPose {
+    fn next(&mut self) -> u32 {
+        let mut x = self.rng.max(1);
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.rng = x;
+        (x >> 32) as u32
+    }
+
+    fn below(&mut self, n: u32) -> u32 {
+        if n == 0 {
+            0
+        } else {
+            self.next() % n
+        }
+    }
 }
 
 fn with_layout<R, F: FnOnce(&HouseLayout) -> R>(data: &Data, f: F) -> R {
@@ -149,6 +184,186 @@ fn load_layout(data: &Data) -> HouseLayout {
     layout
 }
 
+fn label_seed(label: &str) -> u64 {
+    let mut h = 1469598103934665603u64;
+    for byte in label.bytes() {
+        h ^= byte as u64;
+        h = h.wrapping_mul(1099511628211);
+    }
+    h.max(1)
+}
+
+fn occupant_art<'a>(data: &'a Data, number: i32) -> Option<&'a [String]> {
+    let id = if number <= 10 {
+        "mushroom_baby"
+    } else {
+        "fairy_baby"
+    };
+    let opponent = data.opponent(id)?;
+    Some(
+        opponent
+            .variants
+            .get("primary")
+            .map(|s| s.art.as_slice())
+            .unwrap_or(opponent.art.as_slice()),
+    )
+}
+
+fn home_window_bounds(house: &Sprite) -> Option<(i32, i32)> {
+    let windows = window_rects(&house.mask);
+    let first = windows.first()?;
+    let last = windows.last()?;
+    Some((first.0, last.1))
+}
+
+fn house_row_spans(art: &[String]) -> Vec<Option<(i32, i32)>> {
+    art.iter()
+        .map(|row| {
+            let filled: Vec<i32> = row
+                .chars()
+                .enumerate()
+                .filter(|(_, ch)| *ch != ' ')
+                .map(|(idx, _)| idx as i32)
+                .collect();
+            filled.first().copied().zip(filled.last().copied())
+        })
+        .collect()
+}
+
+fn can_place(house: &Sprite, occ_art: &[String], x0: i32, floor_offset: i32) -> bool {
+    let spans = house_row_spans(&house.art);
+    let occ_h = occ_art.len() as i32;
+    let y0 = (house.art.len() as i32 - occ_h - floor_offset).max(0);
+    for (ly, row) in occ_art.iter().enumerate() {
+        let house_y = y0 + ly as i32;
+        let Some(Some((min_x, max_x))) = spans.get(house_y as usize) else {
+            return false;
+        };
+        for (lx, ch) in row.chars().enumerate() {
+            if ch == ' ' {
+                continue;
+            }
+            let house_x = x0 + lx as i32;
+            if house_x < *min_x || house_x > *max_x {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn init_pose(data: &Data, label: &str, number: i32) -> OccupantPose {
+    let mut x0 = 0;
+    let floor_offset = 1;
+    if let (Some(house), Some(occ_art)) = (data.obj("house_02"), occupant_art(data, number)) {
+        if let Some((min_x, max_x)) = home_window_bounds(house) {
+            let occ_w = occ_art.iter().map(|r| r.chars().count()).max().unwrap_or(0) as i32;
+            x0 = (min_x + max_x) / 2 - occ_w / 2;
+            if let Some((all_min, all_max)) = home_window_bounds(house) {
+                x0 = x0.clamp(all_min - occ_w + 1, all_max);
+            }
+            let occ_h = occ_art.len() as i32;
+            let _ = occ_h;
+        }
+    }
+    OccupantPose {
+        x0,
+        floor_offset,
+        frame: 0,
+        facing_back: false,
+        rng: label_seed(label),
+    }
+}
+
+fn init_occupants(data: &Data) -> Occupants {
+    let mut poses = HashMap::new();
+    for spec in house_specs() {
+        poses.insert(
+            spec.label.clone(),
+            init_pose(data, &spec.label, spec.number),
+        );
+    }
+    Occupants {
+        poses,
+        seeded: false,
+        last_time: 0.0,
+        step_accum: 0.0,
+    }
+}
+
+fn step_occupants(data: &Data, occupants: &mut Occupants) {
+    let Some(house) = data.obj("house_02") else {
+        return;
+    };
+    for spec in house_specs() {
+        let Some(occ_art) = occupant_art(data, spec.number) else {
+            continue;
+        };
+        let Some((min_x, max_x)) = home_window_bounds(house) else {
+            continue;
+        };
+        let occ_w = occ_art.iter().map(|r| r.chars().count()).max().unwrap_or(0) as i32;
+        let occ_h = occ_art.len() as i32;
+        let Some(pose) = occupants.poses.get_mut(&spec.label) else {
+            continue;
+        };
+        if pose.below(2) == 0 {
+            continue;
+        }
+        let direction = pose.below(4);
+        let distance = 1 + pose.below(2) as i32; // 1 or 2 steps, like Python
+        let mut x0 = pose.x0;
+        let mut floor_offset = pose.floor_offset;
+        match direction {
+            0 => x0 -= distance,
+            1 => x0 += distance,
+            2 => floor_offset += distance,
+            _ => floor_offset -= distance,
+        }
+        x0 = x0.clamp(min_x - occ_w + 1, max_x);
+        floor_offset = floor_offset.clamp(1, 3);
+        if can_place(house, occ_art, x0, floor_offset) {
+            pose.x0 = x0;
+            pose.floor_offset = floor_offset;
+            pose.frame = (pose.frame + 1) % 3;
+            if direction == 2 {
+                pose.facing_back = true;
+            } else if direction == 3 {
+                pose.facing_back = false;
+            }
+        }
+        let _ = occ_h;
+    }
+}
+
+pub fn update(data: &Data, ctx: &FrameContext) {
+    OCCUPANTS.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let occupants = slot.get_or_insert_with(|| init_occupants(data));
+        if !occupants.seeded {
+            let warmup = std::env::var("LOKARTA_ACTOR_WARMUP")
+                .ok()
+                .and_then(|v| v.trim().parse::<f32>().ok())
+                .unwrap_or(0.0);
+            for _ in 0..warmup.max(0.0).floor() as usize {
+                step_occupants(data, occupants);
+            }
+            occupants.seeded = true;
+            occupants.last_time = ctx.time;
+        }
+        if !ctx.frozen {
+            let dt = (ctx.time - occupants.last_time).clamp(0.0, 0.1);
+            occupants.last_time = ctx.time;
+            occupants.step_accum += dt;
+            // One pose update per second, matching the Python motion clock.
+            while occupants.step_accum >= 1.0 {
+                occupants.step_accum -= 1.0;
+                step_occupants(data, occupants);
+            }
+        }
+    });
+}
+
 fn variant_colors(
     data: &Data,
     variant: Option<&HouseVariant>,
@@ -167,14 +382,6 @@ fn variant_colors(
         colors.insert('b', v.eye_base);
     }
     colors
-}
-
-fn house_time(ctx: &FrameContext) -> f32 {
-    let warmup = std::env::var("LOKARTA_ACTOR_WARMUP")
-        .ok()
-        .and_then(|v| v.trim().parse::<f32>().ok())
-        .unwrap_or(0.0);
-    ctx.time + warmup
 }
 
 #[derive(Clone)]
@@ -321,7 +528,7 @@ pub fn draw_house_item(
     };
     let height = house.art.len() as i32;
     with_layout(data, |layout| {
-        draw_facade(canvas, data, house, sx, top, number, ctx, layout);
+        draw_facade(canvas, data, house, sx, top, number, label, ctx, layout);
     });
     let lx = sx + (HOUSE_WIDTH - label.chars().count() as i32) / 2 - 1;
     let ly = top + ((height - 1).min(5) - 3) + 1;
@@ -340,6 +547,7 @@ fn draw_facade(
     sx: i32,
     top: i32,
     number: i32,
+    label: &str,
     ctx: &FrameContext,
     layout: &HouseLayout,
 ) {
@@ -394,6 +602,7 @@ fn draw_facade(
         sx,
         top,
         number,
+        label,
         layout.variants.get(&number),
         ctx,
         blink,
@@ -442,8 +651,9 @@ fn draw_occupant(
     sx: i32,
     top: i32,
     number: i32,
+    label: &str,
     variant: Option<&HouseVariant>,
-    ctx: &FrameContext,
+    _ctx: &FrameContext,
     blink: bool,
 ) {
     let mushroom = number <= 10;
@@ -456,41 +666,30 @@ fn draw_occupant(
         return;
     };
 
-    let windows = window_rects(&house.mask);
-    let (Some(first), Some(last)) = (windows.first(), windows.last()) else {
-        return;
-    };
-    let min_x = first.0;
-    let max_x = last.1;
-    let time = house_time(ctx);
-    let seed = number as f32 * 0.73 + house.art.len() as f32 * 0.11;
-    let step = (time / 0.9).floor() as i32;
-    let wave = (step as f32 * 0.7 + seed).sin();
-    let x_norm = 0.5 + 0.5 * wave;
+    let (occ_x0, floor_offset, facing_back, frame_index) = OCCUPANTS.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let occupants = slot.get_or_insert_with(|| init_occupants(data));
+        occupants
+            .poses
+            .get(label)
+            .map(|pose| (pose.x0, pose.floor_offset, pose.facing_back, pose.frame))
+            .unwrap_or_else(|| {
+                let pose = init_pose(data, label, number);
+                (pose.x0, pose.floor_offset, pose.facing_back, pose.frame)
+            })
+    });
 
     let base_art = opponent
         .variants
         .get("primary")
         .map(|s| (&s.art, &s.mask))
         .unwrap_or((&opponent.art, &opponent.mask));
-    let occ_w = base_art
-        .0
-        .iter()
-        .map(|r| r.chars().count())
-        .max()
-        .unwrap_or(0) as i32;
     let occ_h = base_art.0.len() as i32;
-    if occ_w == 0 || occ_h == 0 {
+    if occ_h == 0 {
         return;
     }
 
-    let span = (max_x - min_x + occ_w).max(1);
-    let occ_x0 = min_x - occ_w + 1 + (span as f32 * x_norm) as i32;
-    let floor_offset = 1 + (step + number).rem_euclid(3);
-    let moving_back = step.rem_euclid(4) >= 2;
-    let frame_index = (step + number).rem_euclid(3);
-
-    let frame = if moving_back && mushroom {
+    let frame = if facing_back && mushroom {
         match frame_index {
             0 => "back_a",
             1 => "back_b",
@@ -674,6 +873,32 @@ mod tests {
         let depths: Vec<i32> = house_specs().iter().map(|s| s.depth).collect();
         for depth in [27, 57, 87, 117, 147, 177] {
             assert!(depths.contains(&depth));
+        }
+    }
+
+    #[test]
+    fn occupants_step_one_or_two_cells_and_stay_in_bounds() {
+        let data = Data::load().expect("assets");
+        let house = data.obj("house_02").expect("house_02");
+        let mut occupants = init_occupants(&data);
+        for _ in 0..12 {
+            let before: Vec<(i32, i32)> = house_specs()
+                .iter()
+                .filter_map(|spec| occupants.poses.get(&spec.label))
+                .map(|pose| (pose.x0, pose.floor_offset))
+                .collect();
+            step_occupants(&data, &mut occupants);
+            for (idx, spec) in house_specs().iter().enumerate() {
+                let pose = occupants.poses.get(&spec.label).expect("pose");
+                let (bx, by) = before[idx];
+                assert!((pose.x0 - bx).abs() <= 2, "x step is one or two cells");
+                assert!((pose.floor_offset - by).abs() <= 2);
+                let art = occupant_art(&data, spec.number).expect("occupant art");
+                assert!(
+                    can_place(house, art, pose.x0, pose.floor_offset),
+                    "occupant stays inside the house"
+                );
+            }
         }
     }
 

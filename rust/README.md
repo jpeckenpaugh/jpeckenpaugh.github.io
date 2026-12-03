@@ -120,12 +120,12 @@ See `scripts/CAPTURE.md` and the result pages in
 cd rust && cargo test
 ```
 
-59 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
+60 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
 field sizing, layer masks, avatar facings/frames, palette keys, sprite
 transparency, mushroom variants, 2D trigger gating, house bands/depths, window
-openings and road collision, actor state machines and actor collision, throw
-cooldown/direction/reactions, HUD objective, combat, items, shop, stat points,
-recruitment, fusion, and save-shaped state.
+openings, occupant motion/bounds, road collision, actor state machines and actor
+collision, throw cooldown/direction/reactions, HUD objective, combat, items,
+shop, stat points, recruitment, fusion, and save-shaped state.
 
 ## Deliberate simplifications
 

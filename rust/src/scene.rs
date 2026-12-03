@@ -206,6 +206,7 @@ pub fn draw_world(
         foreground.extend(horizon::collect(data, ctx, false));
     }
     if layers.houses {
+        houses::update(data, ctx);
         backside.extend(houses::collect(ctx, data, true));
         foreground.extend(houses::collect(ctx, data, false));
     }

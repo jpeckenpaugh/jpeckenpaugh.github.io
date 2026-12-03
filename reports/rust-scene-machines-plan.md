@@ -127,4 +127,4 @@ Houses, interhouse trees, and horizon sprites now share one sorted draw list
 (`props.rs`); house-only spans match at rows 25/35/45. Remaining open: exact
 occupant patrol/blink timing; ground scatter remains generative; normal Rust
 still generates its own cloud/tree layout unless `--parity` loads the Python
-fixture. `cargo test` is 59 green.
+fixture. `cargo test` is 60 green.

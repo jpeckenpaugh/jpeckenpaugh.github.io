@@ -58,13 +58,14 @@
   </div>
 
   <h2>Inhabitants move inside the house</h2>
-  <p>The same scene at two deterministic phases. Occupants are drawn only in
-  <code>?</code> window cells, so they disappear between the two windows and
-  reappear as they pass. Houses use separate palettes, eye colours, and hat
-  bands from <code>docs/data/house_layout.json</code>.</p>
-  <div class="pair">
-    <figure><img src="after-rust-row35/terrain35-1.png" alt="Rust row 35 phase 1"><figcaption>Phase 12.0 — #11’s fairy is between windows; #10’s mushroom is behind a window</figcaption></figure>
-    <figure><img src="after-rust-row35-phase2/terrain35-1.png" alt="Rust row 35 phase 2"><figcaption>Phase 13.5 — the fairy has moved into #11’s right window</figcaption></figure>
+  <p>The same scene at three deterministic phases, one simulated second apart.
+  Occupants take 1–2 cell steps, turn front/back, and are drawn only in
+  <code>?</code> window cells. Houses use separate palettes, eye colours, and
+  hat bands from <code>docs/data/house_layout.json</code>.</p>
+  <div class="triple">
+    <figure><img src="after-rust-row35-phase12/terrain35-1.png" alt="Rust row 35 phase 12"><figcaption>Phase 12 — #10 occupant near the left window</figcaption></figure>
+    <figure><img src="after-rust-row35-phase13/terrain35-1.png" alt="Rust row 35 phase 13"><figcaption>Phase 13 — one step later</figcaption></figure>
+    <figure><img src="after-rust-row35-phase14/terrain35-1.png" alt="Rust row 35 phase 14"><figcaption>Phase 14 — another step, still inside the house</figcaption></figure>
   </div>
 
   <h2>Row 45 — before / after / Python</h2>
@@ -113,9 +114,10 @@
     <li><strong>Occupant variation:</strong> each house number now gets its
       Python accent/eye palette and mushroom hat band. Mushrooms use front/back
       walk frames; fairies use their flap frames.</li>
-    <li><strong>Occupant patrol:</strong> each occupant slides across the house
-      interior and is clipped to the <code>?</code> windows. It disappears
-      between windows instead of being pinned to one opening.</li>
+    <li><strong>Occupant patrol:</strong> each occupant takes 1–2 cell steps
+      once per second, changing left/right/up/down direction and front/back
+      facing, with a bounds check that keeps it inside the house. It is
+      clipped to the <code>?</code> windows and disappears between them.</li>
     <li><strong>Collision:</strong> player x is clamped to the road corridor
       (opening to full width on crossroad rows), and ambient mushroom/fairy
       positions block the player. Houses and off-road trees are no longer

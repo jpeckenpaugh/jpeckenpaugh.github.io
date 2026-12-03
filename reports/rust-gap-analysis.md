@@ -117,4 +117,4 @@ Houses, interhouse trees, and horizon sprites now share one sorted draw list
 Still open: exact occupant patrol/blink timing; ground scatter remains
 generative; blink is disabled for exact actor captures; normal Rust uses its
 own cloud/tree generation unless `--parity` loads the Python fixtures.
-`cargo test` is 59 green.
+`cargo test` is 60 green.
