@@ -97,3 +97,26 @@ fairy reactions), so the `Pebbles / Throw / Time` HUD is live. Houses moved to
 `house_02` with mask-window occupants, the avatar is centred, prompts carry the
 address, and the ground starts at the sky window. `cargo test` is 49 green,
 zero warnings. See `reports/rust-gap-analysis.md` and `docs/compare/`.
+
+## Session closeout (2026-12-03)
+
+Terrain, horizon, and actor parity are now isolated and validated:
+
+- Terrain: sky/ground/road class maps match at rows 15 and 35; capture canvas
+  is 1024×594 in both builds.
+- Horizon: `horizon.rs` ports the focal house, flanking trees, and border
+  treeline with the backside/foreground split. Horizon-only captures are exact
+  at rows 15/25/35/45.
+- Actors: player, Ave A mushroom, and Ave A fairy are exact at row 15 (player)
+  and row 35 (player + mushroom + fairy), including palettes and frames.
+- Transparency: plain spaces are transparent; `!` mask spaces are opaque,
+  matching `travel_v01.draw_sprite`. Scene blank masks match at 0 mismatches.
+- Sky field is now the full 1100 columns / 96 clouds (the old 240-column
+  deviation is gone).
+- `cargo test` is **58 green**, zero warnings. Result pages:
+  `reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`,
+  `reports/actors-2026-12-02`.
+
+Remaining open: avenue facades still use the flat foreground baseline; ground
+scatter remains generative; normal Rust still generates its own cloud/tree
+layout unless `--parity` loads the Python fixture.

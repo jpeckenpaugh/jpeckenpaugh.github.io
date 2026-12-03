@@ -14,7 +14,7 @@ cargo run
 | Key | Action |
 | --- | --- |
 | `←` / `→` or `H` / `L` | Walk the avenue (camera eases behind you) |
-| `↑` / `↓` | Travel depth: 5-row stops, wrapping at 5 ↔ 200 |
+| `↑` / `↓` | Travel depth: one row per press, wrapping at 5 ↔ 200 |
 | `A` / `Enter` | Confirm, talk, advance dialog, attack |
 | `T` | Throw a pebble (real arc, 1 s cooldown, actors react) |
 | `S` | Back / skip dialog page / cancel targeting |
@@ -22,8 +22,8 @@ cargo run
 | `P` | Stat-point allocation |
 | `Q` / `Esc` | Quit (writes the save) |
 
-Walk **down** (↓) eight stops from Main Street to reach Ave A, where the shop,
-temple, and Mushy's door are. Keep going down for Ave B and the roaming fight.
+Travel **down** (↓) to row 30 for Ave A, where the shop, temple, and Mushy's
+door are. Keep going down for Ave B and the roaming fight.
 
 ## World and depth
 
@@ -33,9 +33,11 @@ temple, and Mushy's door are. Keep going down for Ave B and the roaming fight.
   `Main Street < 50`, `#1 Ave A ≥ 50`, `Ave B ≥ 60`, `Ave C ≥ 90`.
 - The horizon, houses, ground band, and road shift with depth
   (`depth.rs` mirrors `cottage_v04`'s sky/ground window math).
-- Every foreground prop (houses, trees, flowers, actors) shares one
-  `FrameContext.ground_base` line, so nothing anchors to the sky.
-- The road is projected from a world centre (x=550), not the viewport; strafing
+- The horizon layer (focal house + treeline) and ambient actors project through
+  `horizon_depth_state`: near sprites are backside and draw under the ground,
+  far ones are foreground and draw over it. Avenue facades currently share the
+  foreground `ground_base` line.
+- The road is projected from a world centre (x=549), not the viewport; strafing
   carries it with the ground.
 - New games start at the avenue centre (x=550) with the camera already centred,
   so both directions are walkable.
@@ -54,11 +56,12 @@ The scene is composed from independent machines rather than one draw function:
 | --- | --- |
 | `frame.rs` | `FrameContext`: depth, sky window, horizon, camera, time |
 | `scene.rs` | The one place that knows draw order |
-| `sky.rs` | 124-row cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
+| `sky.rs` | 1100-column cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
 | `ground.rs` | Ground scatter + road that widens with distance; crossroads every 30 rows |
-| `houses.rs` | `house_02` facades, mask-window occupants, labels, #10 vial rack |
-| `actors/mushroom.rs` | Patrol → frown → burrow → hidden → emerge state machine |
-| `actors/fairy.rs` | Horizontal drift, bob, flap sequence |
+| `horizon.rs` | Centered `house_02`, flanking trees, border treeline; backside/foreground split |
+| `houses.rs` | Avenue `house_02` facades, mask-window occupants, labels, #10 vial rack |
+| `actors/mushroom.rs` | Crosses Ave A at row 35; pebble → frown → burrow → hidden → emerge |
+| `actors/fairy.rs` | Crosses Ave A at row 31; five-frame flap and pebble flee |
 | `hud.rs` | Objective, real pebbles/throw/time block, prompt, stats band |
 | `throw.rs` | Pebble projectile, cooldown, and impact reactions |
 
@@ -72,19 +75,24 @@ active/complete text.
   `left`/`right` facings, `idle`/`step_a`/`step_b` frames, and a blink timer.
 - Mushy: `mushroom_baby` art everywhere (street and battle), with its `a`/
   `primary`/`b` walk frames; after fusion it becomes `mushroom_teen`.
-- Ambient actors: one patrolling mushroom with a burrow cycle and one fairy
-  crossing the avenue.
+- Ambient actors: the Ave A mushroom (world x 466, row 35) and fairy (world x
+  627, row 31), with Python's house palettes, hat band, five-frame fairy flap,
+  and depth projection.
 - Houses: `house_02` facades with labels `[#N Ave A]`, occupants placed in the
   mask window openings, the #10 vial rack, and #11 east of the door.
-- Sprites keep their `color_map` from `colors.json`; blink swaps the eye glyph.
+- Sprites keep their `color_map` from `colors.json`; plain spaces are
+  transparent, while `!` mask spaces are opaque (player clothing and the focal
+  house interior). Blink swaps the eye glyph during normal play.
 
 ## Data
 
-`docs/data` is authoritative for quests/items/triggers. Avatar facing sets and
-mushroom art variations only exist in `legacy/data`, so the loader merges the
-two (docs wins, legacy fills gaps). New file:
+`docs/data` is authoritative for quests/items/triggers. For art, the loader
+prefers the richer `legacy/data/objects.json` and fills any docs-only ids;
+avatar facing sets and mushroom variants also come from legacy. New files:
 
 - `docs/data/overworld.json` — trigger list with both axes.
+- `docs/data/cloud_layout.json` — Python-generated cloud layout for parity captures.
+- `docs/data/horizon_layout.json` — Python-generated horizon layout for parity captures.
 
 ## Capture
 
@@ -95,8 +103,14 @@ uv run --no-project --with pyte --with pillow \
 ```
 
 Scenarios: `street`, `walk`, `depth`, `shop`, `battle`, `houses`, `actors`,
-`door`, `throw`. The script backs up
-`saves/rust-slot1.json` so captures always start from New Game.
+`door`, `throw`, `terrain`, `terrain25`, `terrain35`, `terrain45`. The script
+backs up `saves/rust-slot1.json` so captures always start from New Game.
+
+Parity captures use `--layers terrain,horizon,player,ambient --freeze
+--parity`, plus `--actor-warmup 12 --no-blink` for deterministic actor frames.
+See `scripts/CAPTURE.md` and the result pages in
+`reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`, and
+`reports/actors-2026-12-02`.
 
 ## Tests
 
@@ -104,10 +118,12 @@ Scenarios: `street`, `walk`, `depth`, `shop`, `battle`, `houses`, `actors`,
 cd rust && cargo test
 ```
 
-49 tests: depth math vs `cottage_v04` fixtures, sky/road, avatar facings/frames,
-mushroom variants, 2D trigger gating, house labels, window openings, actor
-state machines, throw cooldown/direction/reactions, HUD objective, combat,
-items, shop, stat points, recruitment, fusion, and save-shaped state.
+58 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
+field sizing, layer masks, avatar facings/frames, palette keys, sprite
+transparency, mushroom variants, 2D trigger gating, house labels, window
+openings, actor state machines, throw cooldown/direction/reactions, HUD
+objective, combat, items, shop, stat points, recruitment, fusion, and
+save-shaped state.
 
 ## Deliberate simplifications
 
@@ -115,8 +131,10 @@ items, shop, stat points, recruitment, fusion, and save-shaped state.
   but sprites are not re-scaled per depth like a full 3D projection.
 - Pebble throwing is implemented, but there are no collectible pebble pickups
   yet; the player starts with 6.
-- Houses share one foreground baseline rather than Python's per-depth stagger.
+- Avenue facades still share one foreground baseline; the focal horizon house,
+  treeline, and ambient actors use Python's depth projection.
 - Window occupants are center-cropped into the window openings rather than
-  redrawn at larger scale; hat-band recolouring per house is skipped.
+  redrawn at larger scale; per-house hat-band recolouring is skipped (the
+  ambient Ave A mushroom does use its `╺◇╸` band).
 - Battle Mushy uses the base art (same sprite family as the street variants).
 - One questline, one avenue, one shop, one temple.
