@@ -44,12 +44,11 @@ pub fn road_width_for_horizon_distance(distance: i32) -> i32 {
 }
 
 /// Screen-space road bounds for one row.
-fn road_geometry(distance: i32) -> (i32, i32) {
+fn road_geometry(distance: i32, center: i32) -> (i32, i32) {
     let width = road_width_for_horizon_distance(distance);
     let half = width / 2;
-    let center = (SCREEN_W - 1) / 2;
-    let start = (center - half).max(0);
-    let end = (start + width - 1).min(SCREEN_W - 1);
+    let start = center - half;
+    let end = start + width - 1;
     (start, end)
 }
 
@@ -90,7 +89,7 @@ fn draw_ground_row(
     data: &Data,
     ctx: &FrameContext,
 ) {
-    let (start, end) = road_geometry(distance);
+    let (start, end) = road_geometry(distance, ctx.road_center_screen);
     let push_left = (end - start + 1) / 2;
     let push_right = (end - start + 1) - push_left;
 
@@ -142,8 +141,8 @@ fn draw_crossroad_row(
     }
 
     // Keep the path readable through the band.
-    let (start, end) = road_geometry(distance);
-    for x in start..=end {
+    let (start, end) = road_geometry(distance, ctx.road_center_screen);
+    for x in start.max(0)..=end.min(SCREEN_W - 1) {
         let h = hash(x + ctx.camera_x, world_row ^ 0x1656_67b1);
         canvas.put(x, y, road_char(h), ROAD_COLOR);
     }

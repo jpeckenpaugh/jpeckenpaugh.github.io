@@ -48,3 +48,21 @@ Quest flow still captures end-to-end (`/tmp/rc/battle-*.png`).
 3. **Main Street composition.** Python starts on a centred focal `house_02`; Rust starts beside chain house #7. Add a focal house (and perhaps suppress chain houses on Main Street) or accept the different start. Evidence: `main-rust.png` vs `main-python.png`.
 4. **Objective copy.** Rust shows quest 00's "Choose a weapon…"; Python shows the travel story objective. Pick the canonical text.
 5. **Pebble economy.** The throw is real but starts with 6 pebbles and has no pickups; decide whether to port `build_collectible_road_pebbles`.
+
+
+## Second pass — anchoring, road, spawn (2026-12-02)
+
+Follow-up to the checkpoint, addressing the reviewer's observations:
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Trees/flowers floated above the ground | Anchored to `ctx.horizon` (the sky line), while houses used `SCREEN_H-4` and actors `SCREEN_H-7` | Added `FrameContext.ground_base`; houses, trees, flowers, actors now share one foreground line (subtracted offsets), and the road corridor skips props |
+| Road stuck to the viewport | `road_geometry` centred on `(SCREEN_W-1)/2` | Added `road_center_world = WORLD_W/2` and `road_center_screen = centre - camera_x`; the road and its vanishing point now move with the ground |
+| Player started at the left edge and could only walk right | `Player.x=50`, content at x=10..190 | Start at x=550 (avenue centre), initialise the camera to the target, move triggers/houses around the centre; both directions are open |
+| Houses hid the street | 32-wide facades every 36 columns | House slots leave a 22-column corridor at x=550; #10/#11 flank it; #10/#11 are also visible from Main Street as the focal pair |
+
+Verification: 49 tests, zero warnings; comparison page rebuilt with
+Python / previous Rust / new Rust (`docs/compare`).
+
+Still open: the 5-row vs 1-row depth model, per-house vertical staggering,
+objective copy (quest 00 vs travel story), and road pebble pickups.

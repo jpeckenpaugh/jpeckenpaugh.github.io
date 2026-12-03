@@ -13,7 +13,7 @@ use crate::houses;
 use crate::hud;
 use crate::sky;
 use crate::throw;
-use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_H, SCREEN_W, WORLD_W};
+use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_W, WORLD_W};
 
 pub fn draw_world(
     canvas: &mut Canvas,
@@ -45,18 +45,14 @@ fn draw_treeline(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     let variants = ["tree_large", "tree_large_2", "tree_large_3"];
     let mut wx = 24;
     let mut i = 0usize;
+    let base = ctx.ground_base - 1;
     while wx < WORLD_W {
         if let Some(tree) = data.obj(variants[i % variants.len()]) {
             let sx = wx - ctx.camera_x;
-            if sx > -14 && sx < SCREEN_W {
-                canvas.sprite(
-                    sx,
-                    (ctx.horizon - 9).max(1),
-                    &tree.art,
-                    &tree.mask,
-                    &data.colors,
-                    GREEN,
-                );
+            let in_road = (wx - ctx.road_center_world).abs() < 26;
+            if !in_road && sx > -14 && sx < SCREEN_W {
+                let y = base - (tree.art.len() as i32 - 1);
+                canvas.sprite(sx, y, &tree.art, &tree.mask, &data.colors, GREEN);
             }
             wx += 36;
         } else {
@@ -69,17 +65,13 @@ fn draw_treeline(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
 fn draw_flowers(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     if let Some(bush) = data.obj("flower_box_small") {
         let mut wx = 20;
+        let base = ctx.ground_base - 2;
         while wx < WORLD_W {
             let sx = wx - ctx.camera_x;
-            if sx > -8 && sx < SCREEN_W {
-                canvas.sprite(
-                    sx,
-                    ctx.horizon - 1,
-                    &bush.art,
-                    &bush.mask,
-                    &data.colors,
-                    GREEN,
-                );
+            let in_road = (wx - ctx.road_center_world).abs() < 24;
+            if !in_road && sx > -8 && sx < SCREEN_W {
+                let y = base - (bush.art.len() as i32 - 1);
+                canvas.sprite(sx, y, &bush.art, &bush.mask, &data.colors, GREEN);
             }
             wx += 36;
         }
@@ -89,8 +81,8 @@ fn draw_flowers(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
 /// Feet line for actors. `travel_v01` pins the avatar near the bottom of the
 /// view (`SCREEN_H - height - 6`); mirroring the resulting foot line keeps the
 /// player in the foreground instead of floating at the horizon.
-pub(crate) fn actors_feet() -> i32 {
-    SCREEN_H - 7
+pub(crate) fn actors_feet(ctx: &FrameContext) -> i32 {
+    ctx.ground_base - 3
 }
 
 fn draw_actors(
@@ -124,7 +116,7 @@ fn draw_actors(
             canvas,
             data,
             DOOR_X - 14 - ctx.camera_x,
-            actors_feet(),
+            actors_feet(ctx),
             art,
             mask,
             WHITE,
@@ -149,7 +141,7 @@ fn draw_player(
             canvas,
             data,
             player.x - ctx.camera_x,
-            actors_feet(),
+            actors_feet(ctx),
             &sprite.art,
             &sprite.mask,
             WHITE,

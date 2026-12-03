@@ -61,7 +61,7 @@ SCENARIOS = {
     "shop": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(5.0, RIGHT * 3), (5.3, RIGHT * 3), (6.1, "a")],
+        + [(5.0, LEFT * 13), (6.1, "a")],
         [5.9, 6.8],
     ),
     "houses": (
@@ -76,13 +76,13 @@ SCENARIOS = {
         + [(4.6, RIGHT * 5)],
         [5.4, 7.2],
     ),
-    # Start x is 50 (view centre); 14 rights puts the player at 134, inside
-    # Mushy's x=130 door radius.
+    # Start x is 550 (world centre); six lefts put the player on Mushy's
+    # x=515 door radius.
     "door": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.4, RIGHT * 12), (4.8, RIGHT * 2)],
-        [6.0],
+        + [(4.6, LEFT * 6)],
+        [5.7],
     ),
     # Ave A, throw right toward the walking mushroom; capture the arc and the
     # startled reaction.
@@ -95,7 +95,7 @@ SCENARIOS = {
     "battle": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.4, RIGHT * 12), (4.8, RIGHT * 2)]
+        + [(4.6, LEFT * 6)]
         + [(5.8, "a"), (6.3, "a"), (6.8, "a"), (7.3, "a"), (7.8, "a"), (8.3, "a")],
         [5.6, 6.2, 7.6, 9.0],
     ),

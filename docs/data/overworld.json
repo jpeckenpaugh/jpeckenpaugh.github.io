@@ -1,9 +1,54 @@
 {
   "triggers": [
-    { "id": "home", "kind": "rest", "x": 50, "row": 15, "x_radius": 16, "row_radius": 5, "prompt": "Rest" },
-    { "id": "shop", "kind": "shop", "x": 58, "row": 55, "x_radius": 16, "row_radius": 5, "prompt": "Shop", "address": "General Store" },
-    { "id": "temple", "kind": "temple", "x": 94, "row": 55, "x_radius": 16, "row_radius": 5, "prompt": "Temple", "address": "Temple" },
-    { "id": "mushy_door", "kind": "quest", "x": 130, "row": 55, "x_radius": 16, "row_radius": 5, "prompt": "Knock", "address": "#10 Ave A", "quest": "island_01_quest_00" },
-    { "id": "roaming", "kind": "roaming", "x": 210, "row": 75, "x_radius": 30, "row_radius": 10, "prompt": "Investigate", "address": "Ave B" }
+    {
+      "id": "home",
+      "kind": "rest",
+      "x": 450,
+      "row": 15,
+      "x_radius": 16,
+      "row_radius": 5,
+      "prompt": "Rest"
+    },
+    {
+      "id": "shop",
+      "kind": "shop",
+      "x": 471,
+      "row": 55,
+      "x_radius": 16,
+      "row_radius": 5,
+      "prompt": "Shop",
+      "address": "General Store"
+    },
+    {
+      "id": "temple",
+      "kind": "temple",
+      "x": 597,
+      "row": 55,
+      "x_radius": 16,
+      "row_radius": 5,
+      "prompt": "Temple",
+      "address": "Temple"
+    },
+    {
+      "id": "mushy_door",
+      "kind": "quest",
+      "x": 515,
+      "row": 55,
+      "x_radius": 20,
+      "row_radius": 5,
+      "prompt": "Knock",
+      "address": "#10 Ave A",
+      "quest": "island_01_quest_00"
+    },
+    {
+      "id": "roaming",
+      "kind": "roaming",
+      "x": 700,
+      "row": 75,
+      "x_radius": 30,
+      "row_radius": 10,
+      "prompt": "Investigate",
+      "address": "Ave B"
+    }
   ]
 }

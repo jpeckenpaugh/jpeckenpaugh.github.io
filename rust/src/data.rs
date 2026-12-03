@@ -537,13 +537,13 @@ mod tests {
     #[test]
     fn triggers_need_the_right_row() {
         let data = Data::load().expect("assets");
-        assert!(data.active_trigger(58, 55).is_some(), "shop on Ave A");
+        assert!(data.active_trigger(471, 55).is_some(), "shop on Ave A");
         assert_ne!(
             data.active_trigger(58, 15).map(|t| t.kind.as_str()),
             Some("shop"),
             "same x on Main Street must not open the shop"
         );
-        assert!(data.active_trigger(130, 55).is_some(), "Mushy's door");
-        assert!(data.active_trigger(130, 75).is_none(), "wrong avenue");
+        assert!(data.active_trigger(515, 55).is_some(), "Mushy's door");
+        assert!(data.active_trigger(515, 75).is_none(), "wrong avenue");
     }
 }

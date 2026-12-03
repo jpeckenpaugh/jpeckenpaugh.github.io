@@ -79,6 +79,10 @@ impl Drop for TerminalGuard {
     }
 }
 
+fn camera_target(player: &Player) -> f32 {
+    (player.x as f32 - SCREEN_W as f32 / 2.0).clamp(0.0, (WORLD_W - SCREEN_W) as f32)
+}
+
 fn main() -> std::io::Result<()> {
     let data = match Data::load() {
         Ok(d) => d,
@@ -99,7 +103,7 @@ fn main() -> std::io::Result<()> {
     let mut state = State::Title { selection: 0 };
     let mut canvas = Canvas::new(SCREEN_W, SCREEN_H);
     let mut dirty = true;
-    let mut camera_x: f32 = 0.0;
+    let mut camera_x = camera_target(&player);
     let mut facing: &'static str = "front";
     let mut step: u8 = 0;
     let mut moving_until = Instant::now();
@@ -131,8 +135,7 @@ fn main() -> std::io::Result<()> {
         // Camera easing and sprite animation run on the poll timeout. Target the
         // view centre (as travel_v01 keeps the avatar near the middle), not a
         // left-of-centre offset.
-        let target =
-            (player.x as f32 - SCREEN_W as f32 / 2.0).clamp(0.0, (WORLD_W - SCREEN_W) as f32);
+        let target = camera_target(&player);
         if (camera_x - target).abs() > 0.01 {
             camera_x += (target - camera_x).clamp(-2.0, 2.0);
             dirty = true;
@@ -295,11 +298,13 @@ fn main() -> std::io::Result<()> {
                         "Continue" => {
                             if let Some(p) = Player::load(&save_path) {
                                 player = p;
+                                camera_x = camera_target(&player);
                                 state = State::Street;
                             }
                         }
                         "New Game" => {
                             player = Player::default();
+                            camera_x = camera_target(&player);
                             if let Some(avatar) = data.avatar(&player.avatar) {
                                 if !avatar.names.is_empty() {
                                     let nanos = std::time::SystemTime::now()

@@ -33,6 +33,12 @@ temple, and Mushy's door are. Keep going down for Ave B and the roaming fight.
   `Main Street < 50`, `#1 Ave A ≥ 50`, `Ave B ≥ 60`, `Ave C ≥ 90`.
 - The horizon, houses, ground band, and road shift with depth
   (`depth.rs` mirrors `cottage_v04`'s sky/ground window math).
+- Every foreground prop (houses, trees, flowers, actors) shares one
+  `FrameContext.ground_base` line, so nothing anchors to the sky.
+- The road is projected from a world centre (x=550), not the viewport; strafing
+  carries it with the ground.
+- New games start at the avenue centre (x=550) with the camera already centred,
+  so both directions are walkable.
 - Houses are assigned to an avenue row and culled when you are on another one;
   walking depth changes the facades, not just the address.
 - Interactions are 2D: `docs/data/overworld.json` gives each trigger an

@@ -124,11 +124,13 @@
   <div class="notes">
     <h2>What changed in this pass</h2>
     <ul>
-      <li><strong>Camera:</strong> Rust now targets the view centre and starts at x=50, so the avatar is centred like Python.</li>
-      <li><strong>Houses:</strong> Rust draws the richer <code>house_02</code> facades (awning, curtains, two window openings) and places occupants inside the mask windows; #11 sits east of the door.</li>
+      <li><strong>Camera/spawn:</strong> Rust starts at the avenue centre (x=550) with the camera already centred, so the player can walk both ways, like Python.</li>
+      <li><strong>Ground:</strong> houses, trees, flowers, and actors now share one foreground baseline (<code>FrameContext.ground_base</code>); they no longer anchor to the sky line.</li>
+      <li><strong>Road:</strong> the road is projected from a world centre (550), so it travels with the ground when you strafe instead of sticking to the viewport.</li>
+      <li><strong>Houses:</strong> the <code>#10</code>/<code>#11</code> pair flanks a 22-column road corridor, leaving the street visible; occupants sit in mask windows.</li>
       <li><strong>Prompt:</strong> the inline prompt now carries the address (<code>[ A / Knock ] #10 Ave A</code>), matching <code>[A Knock] #10 Ave A</code>; the separate top-centre depth address is gone.</li>
       <li><strong>HUD:</strong> <code>Pebbles / Throw / Time</code> are real: <code>t</code> consumes a pebble, a projectile arcs, the cooldown ticks, and the mushroom/fairy react. Evidence: <code>img/rust-throw-arc.png</code>, <code>img/rust-throw-reaction.png</code>, <code>img/python-throw.png</code>.</li>
-      <li><strong>Ground/sky:</strong> the ground now starts at the sky window (no dark gap at depth), trees use all three <code>tree_large</code> variants, and the avatar stands on the same foreground line as the doors.</li>
+      <li><strong>Sky:</strong> the cloud field is clipped by the depth window; at Ave A only five rows of sky remain, as in Python.</li>
       <li><strong>Still open:</strong> Python's depth stagger (nearer houses sit lower) and the focal Main Street house are not ported; Rust keeps a flat staged baseline.</li>
     </ul>
     <h2>Reproduce</h2>
