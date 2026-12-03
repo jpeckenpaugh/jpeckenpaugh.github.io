@@ -82,6 +82,34 @@ python3 scripts/terrain_diff.py \
 
 Reference captures and results: `reports/terrain-2026-12-02/index.html`.
 
+### Horizon layer
+
+`horizon` = centered player house + flanking trees + the left/right border
+treeline. Export its generative layout once, then capture with the layer mask:
+
+```bash
+python3.14 scripts/export_horizon_layout.py
+
+uv run --no-project --with pyte --with pillow python scripts/capture_tui.py \
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py \
+  --out /tmp/horizon/py-15 --shots 2.2 --cols 100 --rows 30 \
+  --layers terrain,horizon --freeze
+
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \
+  --scenario terrain --layers terrain,horizon --freeze --parity \
+  --out /tmp/horizon/rust-15
+```
+
+Use `--layers horizon` for the exact horizon-only diff:
+
+```bash
+python3 scripts/horizon_diff.py \
+  --python /tmp/horizon/py-only-15-1.txt \
+  --rust /tmp/horizon/rust-only-15/terrain-1.txt
+```
+
+Reference captures and results: `reports/horizon-2026-12-02/index.html`.
+
 ## Report
 
 ```bash

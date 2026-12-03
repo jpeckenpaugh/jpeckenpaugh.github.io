@@ -19,6 +19,7 @@ mod data;
 mod depth;
 mod frame;
 mod ground;
+mod horizon;
 mod houses;
 mod hud;
 mod scene;

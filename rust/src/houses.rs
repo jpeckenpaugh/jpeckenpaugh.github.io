@@ -64,30 +64,10 @@ pub fn house_label(wx: i32, avenue_row: i32) -> String {
     format!("[#{} {}]", house_number(wx), avenue_name(avenue_row))
 }
 
-/// A focal house behind the spawn, so the player starts in front of their
-/// house (as in world_story_v01) instead of on an empty stretch of road.
-fn draw_home(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    if ctx.row >= 25 {
-        return;
-    }
-    let Some(house) = data.obj("house_02").or_else(|| data.obj("house")) else {
-        return;
-    };
-    let height = house.art.len() as i32;
-    let base = ctx.horizon + 8;
-    let top = base - (height - 1);
-    let sx = ctx.road_center_screen - HOUSE_WIDTH / 2;
-    if sx + HOUSE_WIDTH > 0 && sx < SCREEN_W {
-        canvas.sprite(sx, top, &house.art, &house.mask, &data.colors, BROWN);
-        canvas.put(sx + HOUSE_WIDTH / 2, base - 3, '◎', (240, 200, 120));
-    }
-}
-
 pub fn draw(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     let Some(house) = data.obj("house_02").or_else(|| data.obj("house")) else {
         return;
     };
-    draw_home(canvas, data, ctx);
     let height = house.art.len() as i32;
     let top = ctx.ground_base - (height - 1);
     for wx in house_slots() {

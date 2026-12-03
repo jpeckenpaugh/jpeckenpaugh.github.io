@@ -1,0 +1,388 @@
+{
+  "source": "cottage_v04.build_world_treeline_sprites + build_border_treeline_sprites",
+  "world_seed": 6611,
+  "border_seed": 77421,
+  "starting_camera_x": 500,
+  "center_object_id": "house_02",
+  "world_treeline": [
+    {
+      "object_id": "tree_large_3",
+      "x": 491,
+      "anchor_offset": 0,
+      "y_offset": 1
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 507,
+      "anchor_offset": 0,
+      "y_offset": 1
+    },
+    {
+      "object_id": "tree_large",
+      "x": 519,
+      "anchor_offset": 2,
+      "y_offset": 1
+    },
+    {
+      "object_id": "house_02",
+      "x": 534,
+      "anchor_offset": 0,
+      "y_offset": 1
+    },
+    {
+      "object_id": "tree_large",
+      "x": 568,
+      "anchor_offset": 0,
+      "y_offset": 1
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 581,
+      "anchor_offset": 1,
+      "y_offset": 1
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 596,
+      "anchor_offset": 0,
+      "y_offset": 1
+    }
+  ],
+  "border_treeline": [
+    {
+      "object_id": "tree_large_3",
+      "x": 501,
+      "horizon_depth": 5
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 501,
+      "horizon_depth": 11
+    },
+    {
+      "object_id": "tree_large",
+      "x": 500,
+      "horizon_depth": 16
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 502,
+      "horizon_depth": 21
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 506,
+      "horizon_depth": 27
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 501,
+      "horizon_depth": 34
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 501,
+      "horizon_depth": 41
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 503,
+      "horizon_depth": 46
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 505,
+      "horizon_depth": 53
+    },
+    {
+      "object_id": "tree_large",
+      "x": 501,
+      "horizon_depth": 59
+    },
+    {
+      "object_id": "tree_large",
+      "x": 502,
+      "horizon_depth": 65
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 505,
+      "horizon_depth": 72
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 499,
+      "horizon_depth": 78
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 502,
+      "horizon_depth": 85
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 503,
+      "horizon_depth": 90
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 506,
+      "horizon_depth": 96
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 506,
+      "horizon_depth": 103
+    },
+    {
+      "object_id": "tree_large",
+      "x": 499,
+      "horizon_depth": 109
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 499,
+      "horizon_depth": 114
+    },
+    {
+      "object_id": "tree_large",
+      "x": 499,
+      "horizon_depth": 121
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 499,
+      "horizon_depth": 127
+    },
+    {
+      "object_id": "tree_large",
+      "x": 505,
+      "horizon_depth": 132
+    },
+    {
+      "object_id": "tree_large",
+      "x": 507,
+      "horizon_depth": 137
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 502,
+      "horizon_depth": 144
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 503,
+      "horizon_depth": 149
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 502,
+      "horizon_depth": 154
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 500,
+      "horizon_depth": 159
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 506,
+      "horizon_depth": 166
+    },
+    {
+      "object_id": "tree_large",
+      "x": 505,
+      "horizon_depth": 172
+    },
+    {
+      "object_id": "tree_large",
+      "x": 506,
+      "horizon_depth": 179
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 504,
+      "horizon_depth": 185
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 499,
+      "horizon_depth": 191
+    },
+    {
+      "object_id": "tree_large",
+      "x": 502,
+      "horizon_depth": 198
+    },
+    {
+      "object_id": "tree_large",
+      "x": 585,
+      "horizon_depth": 6
+    },
+    {
+      "object_id": "tree_large",
+      "x": 586,
+      "horizon_depth": 13
+    },
+    {
+      "object_id": "tree_large",
+      "x": 587,
+      "horizon_depth": 18
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 588,
+      "horizon_depth": 24
+    },
+    {
+      "object_id": "tree_large",
+      "x": 581,
+      "horizon_depth": 30
+    },
+    {
+      "object_id": "tree_large",
+      "x": 589,
+      "horizon_depth": 35
+    },
+    {
+      "object_id": "tree_large",
+      "x": 581,
+      "horizon_depth": 41
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 581,
+      "horizon_depth": 46
+    },
+    {
+      "object_id": "tree_large",
+      "x": 581,
+      "horizon_depth": 51
+    },
+    {
+      "object_id": "tree_large",
+      "x": 588,
+      "horizon_depth": 58
+    },
+    {
+      "object_id": "tree_large",
+      "x": 588,
+      "horizon_depth": 63
+    },
+    {
+      "object_id": "tree_large",
+      "x": 584,
+      "horizon_depth": 68
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 579,
+      "horizon_depth": 73
+    },
+    {
+      "object_id": "tree_large",
+      "x": 587,
+      "horizon_depth": 79
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 590,
+      "horizon_depth": 84
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 585,
+      "horizon_depth": 89
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 586,
+      "horizon_depth": 94
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 583,
+      "horizon_depth": 101
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 585,
+      "horizon_depth": 108
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 581,
+      "horizon_depth": 114
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 581,
+      "horizon_depth": 120
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 586,
+      "horizon_depth": 126
+    },
+    {
+      "object_id": "tree_large",
+      "x": 586,
+      "horizon_depth": 133
+    },
+    {
+      "object_id": "tree_large",
+      "x": 583,
+      "horizon_depth": 138
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 579,
+      "horizon_depth": 144
+    },
+    {
+      "object_id": "tree_large",
+      "x": 583,
+      "horizon_depth": 150
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 580,
+      "horizon_depth": 156
+    },
+    {
+      "object_id": "tree_large",
+      "x": 589,
+      "horizon_depth": 163
+    },
+    {
+      "object_id": "tree_large",
+      "x": 583,
+      "horizon_depth": 169
+    },
+    {
+      "object_id": "tree_large_3",
+      "x": 586,
+      "horizon_depth": 174
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 585,
+      "horizon_depth": 180
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 590,
+      "horizon_depth": 185
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 588,
+      "horizon_depth": 190
+    },
+    {
+      "object_id": "tree_large_2",
+      "x": 584,
+      "horizon_depth": 195
+    }
+  ]
+}

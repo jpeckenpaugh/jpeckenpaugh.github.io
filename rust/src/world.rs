@@ -16,6 +16,7 @@ use crate::frame::FrameContext;
 pub const SCREEN_W: i32 = 100;
 pub const SCREEN_H: i32 = 30;
 pub const WORLD_W: i32 = 1100;
+pub const STARTING_CAMERA_X: i32 = (WORLD_W - SCREEN_W) / 2;
 pub const DOOR_X: i32 = 515;
 
 #[derive(Clone, Serialize, Deserialize)]

@@ -79,10 +79,20 @@ SCENARIOS = {
     ),
     # Terrain isolation: row 15 (Main Street) and row 35 (crossroad band).
     "terrain": ([(0.8, "a"), (1.4, "a")], [2.2]),
+    "terrain25": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(10)],
+        [4.0],
+    ),
     "terrain35": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.2 + 0.1 * i, DOWN) for i in range(20)],
         [5.0],
+    ),
+    "terrain45": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(30)],
+        [6.0],
     ),
     # Start x is 550 (world centre); six lefts put the player on Mushy's
     # x=515 door radius.

@@ -221,21 +221,21 @@ impl Data {
 
         let objects_json = read("objects.json")?;
         let mut objects = HashMap::new();
-        if let Some(map) = objects_json.as_object() {
-            for (k, v) in map {
-                if v.get("art").is_some() {
-                    objects.insert(k.clone(), sprite(v));
-                }
-            }
-        }
-        // A few props (the vial rack) only survive in the legacy art set; add
-        // missing ids without overriding the current docs sprites.
+        // `travel_v01` reads the rich legacy art for objects; docs only has a
+        // simplified tree set. Prefer legacy art and fill any docs-only ids.
         if let Some(legacy) = read_fallback("objects.json") {
             if let Some(map) = legacy.as_object() {
                 for (k, v) in map {
-                    if !objects.contains_key(k) && v.get("art").is_some() {
+                    if v.get("art").is_some() {
                         objects.insert(k.clone(), sprite(v));
                     }
+                }
+            }
+        }
+        if let Some(map) = objects_json.as_object() {
+            for (k, v) in map {
+                if !objects.contains_key(k) && v.get("art").is_some() {
+                    objects.insert(k.clone(), sprite(v));
                 }
             }
         }

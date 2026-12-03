@@ -25,14 +25,37 @@ pub fn sky_rows(position: i32) -> i32 {
     (SKY_MAX - (visible_total(position) - STEP)).clamp(SKY_MIN, SKY_MAX)
 }
 
-#[allow(dead_code)]
 pub fn visible_ground_rows(position: i32) -> i32 {
     VISIBLE_GROUND.min(visible_total(position))
+}
+
+pub fn hidden_ground_rows(position: i32) -> i32 {
+    (visible_total(position) - visible_ground_rows(position)).max(0)
 }
 
 #[allow(dead_code)]
 pub fn window_start(position: i32) -> i32 {
     (visible_total(position) - visible_ground_rows(position)).max(0)
+}
+
+/// Project a world depth into the visible screen band.
+///
+/// Mirrors `horizon_depth_state` in `cottage_v04.py`: depths at or beyond the
+/// hidden rows are foreground; nearer depths are backside and compress toward
+/// the horizon at half rate. Backside sprites are drawn before the ground so
+/// it can occlude them.
+pub fn horizon_depth_state(
+    depth_index: i32,
+    hidden_ground_rows: i32,
+    ground_top_y: i32,
+) -> (bool, i32) {
+    let depth = depth_index.max(0);
+    let hidden = hidden_ground_rows.max(0);
+    if hidden <= depth {
+        (false, ground_top_y + (depth - hidden))
+    } else {
+        (true, ground_top_y + ((hidden - depth) / 2))
+    }
 }
 
 /// A stable mapping from depth to the street's horizon row (0..30 screen).
@@ -94,6 +117,17 @@ mod tests {
         assert_eq!(window_start(25), 0);
         assert_eq!(window_start(55), 30);
         assert_eq!(window_start(200), 175);
+    }
+
+    #[test]
+    fn hidden_rows_and_horizon_projection() {
+        assert_eq!(hidden_ground_rows(15), 0);
+        assert_eq!(hidden_ground_rows(35), 10);
+        assert_eq!(horizon_depth_state(0, 0, 15), (false, 15));
+        assert_eq!(horizon_depth_state(0, 10, 5), (true, 10));
+        assert_eq!(horizon_depth_state(8, 10, 5), (true, 6));
+        assert_eq!(horizon_depth_state(10, 10, 5), (false, 5));
+        assert_eq!(horizon_depth_state(20, 10, 5), (false, 15));
     }
 
     #[test]

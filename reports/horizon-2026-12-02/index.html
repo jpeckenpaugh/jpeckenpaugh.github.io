@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizon layer — Python vs Rust</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: #0a0b0c; color: #d8d2c4;
+    font: 14px/1.55 "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; color: #e8c86a; }
+  p { margin: 6px 0; color: #b9b3a6; max-width: 1250px; }
+  .wrap { max-width: 1500px; margin: 0 auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+  figure { margin: 0; border: 1px solid #2a2f36; border-radius: 8px; padding: 10px; background: #101216; }
+  figure img { width: 100%; display: block; border-radius: 5px; background: #050607; }
+  figcaption { margin-top: 8px; font-size: 12px; color: #9aa3ad; }
+  table { border-collapse: collapse; width: 100%; max-width: 1000px; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #23272e; }
+  th { color: #8d96a0; }
+  .ok { color: #78c878; font-weight: 600; }
+  .open { color: #e8c86a; font-weight: 600; }
+  code { color: #c9c2b2; }
+  ul { max-width: 1150px; color: #b9b3a6; }
+  li { margin: 4px 0; }
+  @media (max-width: 1000px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Horizon layer — Python vs Rust</h1>
+  <p><code>LOKARTA_LAYERS=terrain,horizon</code>, <code>LOKARTA_FREEZE=1</code>,
+  <code>LOKARTA_PARITY=1</code>. The horizon layer is the centered player house,
+  its three flanking trees on each side, and the left/right border treeline.
+  Ground scatter is generative and is not expected to match glyph-for-glyph.</p>
+
+  <h2>Row 15 — Main Street</h2>
+  <div class="pair">
+    <figure><img src="py-row15-1.png" alt="Python row 15"><figcaption>Python — row 15, horizon at ground top, all foreground</figcaption></figure>
+    <figure><img src="rust-row15/terrain-1.png" alt="Rust row 15"><figcaption>Rust — row 15, same horizon composition</figcaption></figure>
+  </div>
+
+  <h2>Row 25 — first backside split</h2>
+  <div class="pair">
+    <figure><img src="py-row25-1.png" alt="Python row 25"><figcaption>Python — row 25, nearest depths begin to sort behind the ground</figcaption></figure>
+    <figure><img src="rust-row25/terrain25-1.png" alt="Rust row 25"><figcaption>Rust — row 25, same backside split</figcaption></figure>
+  </div>
+
+  <h2>Row 35 — crossroad band</h2>
+  <div class="pair">
+    <figure><img src="py-row35-1.png" alt="Python row 35"><figcaption>Python — row 35, backside treeline and occluded focal house</figcaption></figure>
+    <figure><img src="rust-row35/terrain35-1.png" alt="Rust row 35"><figcaption>Rust — row 35, same occlusion and treeline bend</figcaption></figure>
+  </div>
+
+  <h2>Row 45 — deeper horizon</h2>
+  <div class="pair">
+    <figure><img src="py-row45-1.png" alt="Python row 45"><figcaption>Python — row 45, most of the central house is behind the ground</figcaption></figure>
+    <figure><img src="rust-row45/terrain45-1.png" alt="Rust row 45"><figcaption>Rust — row 45, same projection</figcaption></figure>
+  </div>
+
+  <h2>Horizon-only parity</h2>
+  <p>Captured with <code>--layers horizon</code>, so only the horizon sprites are
+  present. These are exact glyph comparisons, not span estimates.</p>
+  <table>
+    <tr><th>Depth</th><th>Span mismatches</th><th>Cell overlap</th><th>Exact glyphs</th></tr>
+    <tr><td>Row 15</td><td class="ok">0 rows</td><td class="ok">765 / 765</td><td class="ok">765 / 765 (100%)</td></tr>
+    <tr><td>Row 25</td><td class="ok">0 rows</td><td class="ok">793 / 793</td><td class="ok">793 / 793 (100%)</td></tr>
+    <tr><td>Row 35</td><td class="ok">0 rows</td><td class="ok">748 / 748</td><td class="ok">748 / 748 (100%)</td></tr>
+    <tr><td>Row 45</td><td class="ok">0 rows</td><td class="ok">921 / 921</td><td class="ok">921 / 921 (100%)</td></tr>
+  </table>
+
+  <h2>What changed</h2>
+  <ul>
+    <li><strong>New Rust <code>horizon</code> machine:</strong> centered <code>house_02</code>,
+      3 trees per side, and the 5–200 depth border treeline.</li>
+    <li><strong>Two-pass projection:</strong> backside horizon sprites draw before the
+      ground; foreground sprites draw after. The split uses the ported
+      <code>horizon_depth_state</code> (hidden rows, half-rate backside compression).</li>
+    <li><strong>Draw ordering:</strong> backside sorts by <code>(depth, z_bias)</code>;
+      foreground sorts by <code>(base_y, z_bias, y, x)</code>; border trees skip crossroad rows.</li>
+    <li><strong>Focal house anchor:</strong> world x = starting camera + screen centre,
+      y = <code>horizon_depth_state(0, hidden, ground_top) + 1</code>. The old
+      <code>horizon + 8</code> home and flat ±40 treeline were removed.</li>
+    <li><strong>Art source:</strong> Rust now prefers <code>legacy/data/objects.json</code>
+      for objects (docs only had simplified tree art), so tree glyphs match Python.</li>
+    <li><strong>Parity fixture:</strong> <code>scripts/export_horizon_layout.py</code>
+      writes the generative layout to <code>docs/data/horizon_layout.json</code>; Rust
+      loads it with <code>LOKARTA_PARITY=1</code>. Normal Rust still generates its own layout.</li>
+    <li><strong>Layer split:</strong> <code>horizon</code>, <code>houses</code>, and
+      <code>decor</code> are now separate masks; <code>props</code> remains an alias
+      for horizon + houses + decor.</li>
+  </ul>
+
+  <h2>Still open</h2>
+  <ul>
+    <li><strong>Ground scatter glyphs:</strong> Python MT19937 pebble/grass pattern vs
+      Rust hash scatter. Spans match; characters do not.</li>
+    <li><strong>Avenue facades:</strong> <code>#10</code>/<code>#11</code> still use a
+      flat foreground baseline in <code>houses.rs</code>. They should use the same
+      <code>horizon_depth_state</code> projection next.</li>
+    <li><strong>Normal Rust layout:</strong> without <code>--parity</code>, Rust generates
+      its own tree positions. Use parity mode for exact horizon comparisons.</li>
+  </ul>
+
+  <h2>Reproduce</h2>
+  <p><code>python3.14 scripts/export_cloud_layout.py && python3.14 scripts/export_horizon_layout.py</code></p>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_tui.py
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py
+  --out reports/horizon-2026-12-02/py-row15 --shots 2.2 --cols 100 --rows 30
+  --layers terrain,horizon --freeze</code></p>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_rust.py
+  --scenario terrain --layers terrain,horizon --freeze --parity
+  --out reports/horizon-2026-12-02/rust-row15</code></p>
+  <p><code>python3.14 scripts/horizon_diff.py
+  --python reports/horizon-2026-12-02/py-honly-15-1.txt
+  --rust reports/horizon-2026-12-02/rust-honly-15/terrain-1.txt</code></p>
+</div>
+</body>
+</html>

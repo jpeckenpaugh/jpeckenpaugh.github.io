@@ -92,10 +92,13 @@ DARK_GOLD_PEBBLE_COLORS = [
 
 # Capture/debug layer mask. The game always draws "all"; the capture tooling can
 # ask for a subset to isolate one part of the scene.
-LAYER_ORDER = ("sky", "ground", "road", "decor", "props", "actors", "battle", "hud")
+LAYER_ORDER = ("sky", "ground", "road", "horizon", "houses", "decor", "actors", "battle", "hud")
 LAYER_ALIASES = {
     "terrain": ("sky", "ground", "road"),
-    "world": ("sky", "ground", "road", "decor", "props", "actors"),
+    "horizon": ("horizon",),
+    "houses": ("houses",),
+    "props": ("horizon", "houses", "decor"),
+    "world": ("sky", "ground", "road", "horizon", "houses", "decor", "actors"),
 }
 
 
@@ -2731,7 +2734,7 @@ def render(
         target = backside_drawables if draw_backside else foreground_drawables
         blocked_border_tree_lines: set[int] = set()
 
-        for sprite in crossroad_house_sprites:
+        for sprite in (crossroad_house_sprites if "houses" in active_layers else []):
             horizon_depth = max(0, int(sprite.get("horizon_depth", 0)))
             sprite_is_backside, house_y_base = world.horizon_depth_state(horizon_depth, hidden_ground_rows, ground_zone.y)
             if sprite_is_backside != draw_backside:
@@ -2740,7 +2743,7 @@ def render(
             blocked_border_tree_lines.add(house_y_base)
             blocked_border_tree_lines.add(house_y_base + 1)
 
-        for sprite in world_treeline_sprites:
+        for sprite in (world_treeline_sprites if "horizon" in active_layers else []):
             rows = sprite.get("rows", [])
             if not isinstance(rows, list):
                 continue
@@ -2762,7 +2765,7 @@ def render(
                 "z_bias": 10,
             })
 
-        for sprite in border_treeline_sprites:
+        for sprite in (border_treeline_sprites if "horizon" in active_layers else []):
             rows = sprite.get("rows", [])
             if not isinstance(rows, list):
                 continue
@@ -2788,7 +2791,7 @@ def render(
                 "z_bias": 20,
             })
 
-        for sprite in crossroad_house_sprites:
+        for sprite in (crossroad_house_sprites if "houses" in active_layers else []):
             rows = sprite.get("rows", [])
             if not isinstance(rows, list):
                 continue
@@ -2832,7 +2835,7 @@ def render(
                 "label_x": (x0 + max(0, (width - len(label)) // 2) - 1) if label else x0,
             })
 
-        for crow_index, crow in enumerate(crow_states):
+        for crow_index, crow in enumerate(crow_states if "actors" in active_layers else []):
             if battle_uses_scene_actors and crow_index == battle_crow_index:
                 continue
             if str(crow.get("mode", "resting")) != "resting":
@@ -2882,7 +2885,7 @@ def render(
                     if 0 <= x < world.SCREEN_W and cell != " ":
                         canvas[y][x] = cell
 
-    if "props" in active_layers:
+    if {"horizon", "houses", "actors"} & active_layers:
         draw_world_scene_sprites(draw_backside=True)
         # Once objects pass the horizon, projected screen Y compresses and can invert
         # their relative near/far order. Use true world depth for the backside pass.
@@ -2936,7 +2939,7 @@ def render(
                     if 0 <= screen_x < world.SCREEN_W:
                         canvas[y][screen_x] = cell
 
-    if "props" in active_layers:
+    if {"horizon", "houses", "actors"} & active_layers:
         draw_world_scene_sprites(draw_backside=False)
 
     avatar_display_rows = apply_blink_to_rows(avatar_rows, avatar_blink)
@@ -3023,7 +3026,7 @@ def render(
         })
 
     foreground_drawables.sort(key=lambda item: (int(item.get("base_y", 0)), int(item.get("z_bias", 0)), int(item.get("y", 0)), int(item.get("x", 0))))
-    for drawable in (foreground_drawables if ("props" in active_layers or "actors" in active_layers) else []):
+    for drawable in (foreground_drawables if ({"horizon", "houses", "actors"} & active_layers) else []):
         rows = drawable.get("rows", [])
         if isinstance(rows, list) and drawable.get("house_sprite"):
             label = str(drawable.get("label", "")).strip()
