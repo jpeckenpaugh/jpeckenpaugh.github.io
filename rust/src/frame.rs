@@ -14,7 +14,7 @@ use crate::world::{Player, StreetView, SCREEN_H, SCREEN_W, WORLD_W};
 pub const GROUND_BASE: i32 = SCREEN_H - 4;
 /// World-x centre of the avenue's road. The road is projected from this, not
 /// from the viewport, so strafing carries it across the screen.
-pub const ROAD_CENTER_WORLD: i32 = WORLD_W / 2;
+pub const ROAD_CENTER_WORLD: i32 = (WORLD_W - 1) / 2;
 
 pub struct FrameContext {
     /// Depth stop, 5..200.
@@ -31,6 +31,8 @@ pub struct FrameContext {
     pub camera_x: i32,
     /// Seconds since the scene clock started. Reserved for animated machines.
     pub time: f32,
+    /// Capture/debug mode: pin the scene clock so two builds can be compared.
+    pub frozen: bool,
 }
 
 thread_local! {
@@ -57,6 +59,14 @@ impl FrameContext {
         // street fills the rest instead of leaving a dark band.
         let horizon = depth::sky_rows(row).clamp(1, SCREEN_H - 1);
         let camera_x = view.camera_x.clamp(0, WORLD_W - SCREEN_W);
+        let frozen = matches!(
+            std::env::var("LOKARTA_FREEZE")
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_lowercase()
+                .as_str(),
+            "1" | "true" | "yes" | "on"
+        );
         FrameContext {
             row,
             sky_rows,
@@ -65,7 +75,8 @@ impl FrameContext {
             road_center_world: ROAD_CENTER_WORLD,
             road_center_screen: ROAD_CENTER_WORLD - camera_x,
             camera_x,
-            time: now_seconds(),
+            time: if frozen { 0.0 } else { now_seconds() },
+            frozen,
         }
     }
 }

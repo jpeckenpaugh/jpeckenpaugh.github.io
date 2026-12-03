@@ -66,10 +66,11 @@ pub fn crossroad_row_phase(world_row: i32) -> Option<Crossroad> {
     }
 }
 
-/// Draw ground from the horizon down to row 27, leaving 28–29 for the HUD.
+/// Draw ground from the horizon to the bottom row. The HUD covers rows 27–29
+/// opaquely when it is enabled, so a terrain-only capture is not left blank.
 pub fn draw(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     let horizon = ctx.horizon.clamp(0, SCREEN_H - 1);
-    let last = (SCREEN_H - 3).max(horizon);
+    let last = (SCREEN_H - 1).max(horizon);
     let window_start = depth::window_start(ctx.row);
     for y in horizon..=last {
         let distance = y - horizon;

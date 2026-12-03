@@ -77,6 +77,13 @@ SCENARIOS = {
         + [(4.6, RIGHT * 5)],
         [5.4, 7.2],
     ),
+    # Terrain isolation: row 15 (Main Street) and row 35 (crossroad band).
+    "terrain": ([(0.8, "a"), (1.4, "a")], [2.2]),
+    "terrain35": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(20)],
+        [5.0],
+    ),
     # Start x is 550 (world centre); six lefts put the player on Mushy's
     # x=515 door radius.
     "door": (
@@ -154,6 +161,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario", choices=sorted(SCENARIOS), required=True)
     ap.add_argument("--out", default="/tmp/rust-shots")
+    ap.add_argument("--layers", default=None, help="LOKARTA_LAYERS mask, e.g. terrain")
+    ap.add_argument("--freeze", action="store_true", help="set LOKARTA_FREEZE=1")
+    ap.add_argument(
+        "--parity",
+        action="store_true",
+        help="load the Python cloud layout so sky spans match exactly",
+    )
     args = ap.parse_args()
     if not BIN.exists():
         sys.exit(f"build first: cargo build --manifest-path {REPO/'rust'/'Cargo.toml'}")
@@ -170,6 +184,12 @@ def main():
     pid, fd = pty.fork()
     if pid == 0:
         os.environ["TERM"] = "xterm-256color"
+        if args.layers is not None:
+            os.environ["LOKARTA_LAYERS"] = args.layers
+        if args.freeze:
+            os.environ["LOKARTA_FREEZE"] = "1"
+        if args.parity:
+            os.environ["LOKARTA_PARITY"] = "1"
         os.chdir(CWD)
         os.execv(str(BIN), [str(BIN)])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))

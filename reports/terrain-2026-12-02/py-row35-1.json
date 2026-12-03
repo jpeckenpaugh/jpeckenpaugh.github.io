@@ -1,0 +1,11 @@
+{
+  "script": "world_story_v01.py",
+  "cwd": "/Users/jarad/git/jpeckenpaugh.github.io",
+  "cols": 100,
+  "rows": 30,
+  "shots": 1,
+  "python": "python3.14",
+  "layers": "terrain",
+  "freeze": true,
+  "captured_at": "2026-12-02T20:31:52-0500"
+}

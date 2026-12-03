@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrain isolation — Python vs Rust</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: #0a0b0c; color: #d8d2c4;
+    font: 14px/1.55 "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .4px; }
+  h2 { font-size: 16px; margin: 26px 0 8px; color: #e8c86a; }
+  p { margin: 6px 0; color: #b9b3a6; max-width: 1200px; }
+  .wrap { max-width: 1500px; margin: 0 auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+  figure { margin: 0; border: 1px solid #2a2f36; border-radius: 8px; padding: 10px; background: #101216; }
+  figure img { width: 100%; display: block; border-radius: 5px; background: #050607; }
+  figcaption { margin-top: 8px; font-size: 12px; color: #9aa3ad; }
+  table { border-collapse: collapse; width: 100%; max-width: 900px; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #23272e; }
+  th { color: #8d96a0; }
+  .ok { color: #78c878; font-weight: 600; }
+  .open { color: #e8c86a; font-weight: 600; }
+  code { color: #c9c2b2; }
+  ul { max-width: 1100px; color: #b9b3a6; }
+  li { margin: 4px 0; }
+  @media (max-width: 1000px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Terrain isolation — Python vs Rust</h1>
+  <p><code>LOKARTA_LAYERS=terrain</code> (sky + ground + road) and
+  <code>LOKARTA_FREEZE=1</code>, 100×30 PTY snapshots. Houses, trees, actors,
+  flowers, pebbles, HUD, and battle are all masked off.</p>
+
+  <h2>Row 15 — Main Street</h2>
+  <div class="pair">
+    <figure>
+      <img src="py-row15-1.png" alt="Python terrain at row 15">
+      <figcaption>Python <code>world_story_v01.py</code> — row 15, camera 500</figcaption>
+    </figure>
+    <figure>
+      <img src="rust-row15/terrain-1.png" alt="Rust terrain at row 15">
+      <figcaption>Rust <code>lokarta-rust</code> — row 15, camera 500</figcaption>
+    </figure>
+  </div>
+
+  <h2>Row 35 — crossroad band</h2>
+  <div class="pair">
+    <figure>
+      <img src="py-row35-1.png" alt="Python terrain at row 35">
+      <figcaption>Python — row 35, window rows 10–34, stone at 30 and dirt at 31–34</figcaption>
+    </figure>
+    <figure>
+      <img src="rust-row35/terrain35-1.png" alt="Rust terrain at row 35">
+      <figcaption>Rust — row 35, same window and crossroad rows</figcaption>
+    </figure>
+  </div>
+
+  <h2>Class-map result</h2>
+  <p>Each cell is classified as sky, ground, road, road edge, or crossroad,
+  ignoring glyph scatter and colour.</p>
+  <table>
+    <tr><th>Check</th><th>Row 15</th><th>Row 35</th></tr>
+    <tr><td>Sky rows / ground window start</td><td class="ok">15 / 0</td><td class="ok">5 / 10</td></tr>
+    <tr><td>Ground + road + edge + crossroad cells</td><td class="ok">0 mismatches / 1500</td><td class="ok">0 mismatches / 2500</td></tr>
+    <tr><td>Road bounds per row</td><td class="ok">exact</td><td class="ok">exact</td></tr>
+    <tr><td>Crossroad phase (stone / dirt rows)</td><td>—</td><td class="ok">exact</td></tr>
+    <tr><td>Sky / ground span mismatches</td><td class="ok">0 rows / 0 rows</td><td class="ok">0 rows / 0 rows</td></tr>
+    <tr><td>Sky cloud cell coverage</td><td class="ok">Python 0 / Rust 0</td><td class="ok">Python 16 / Rust 16</td></tr>
+    <tr><td>PNG canvas</td><td class="ok">1024×594</td><td class="ok">1024×594</td></tr>
+  </table>
+
+  <h2>What changed to get here</h2>
+  <ul>
+    <li><strong>Layer mask:</strong> <code>LOKARTA_LAYERS</code> in both renderers.
+    <code>terrain</code> = <code>sky,ground,road</code>; default remains <code>all</code>.</li>
+    <li><strong>Freeze:</strong> <code>LOKARTA_FREEZE=1</code> pins cloud drift and the scene clock,
+    so both builds are captured at the same animation time.</li>
+    <li><strong>Ground bottom:</strong> Rust now paints to row 29; the HUD still covers
+    rows 27–29 when enabled.</li>
+    <li><strong>Road centre:</strong> Rust moved from world centre 550 to 549
+    (<code>(WORLD_W - 1) / 2</code>), matching Python's screen column 49. This was the
+    entire 45/60-cell ground mismatch before the fix.</li>
+    <li><strong>Sky field:</strong> Rust now uses the full 1100-column field and 96 clouds,
+    matching <code>travel_v01.spawn_clouds_wide</code> instead of 240 columns / 52 clouds.</li>
+    <li><strong>Sky layout fixture:</strong> <code>scripts/export_cloud_layout.py</code>
+    writes Python's 96-cloud initial layout to <code>docs/data/cloud_layout.json</code>.
+    The Rust capture's <code>--parity</code> flag loads it, so the sky spans match exactly
+    at both perspectives while normal Rust gameplay still generates its own field.</li>
+    <li><strong>Capture canvas:</strong> <code>capture_tui.py</code> now uses the same
+    10×19 cell metrics as <code>capture_rust.py</code>, so both PNGs are 1024×594.</li>
+  </ul>
+
+  <h2>What still differs</h2>
+  <ul>
+    <li><strong>Ground glyphs.</strong> Python uses MT19937 with 7% pebbles; Rust uses a
+    hash scatter. The class map and row/column spans match; the exact glyphs do not.
+    Rust also draws flowers (<code>*</code>) in the terrain pass; Python's flowers are
+    separate props.</li>
+    <li><strong>Strafing.</strong> The captures are at camera 500 where both road centres
+    coincide. Python's visible road is screen-centred while Rust projects from world centre,
+    so they will diverge if the camera strafes. That needs a canonical decision next.</li>
+    <li><strong>Normal Rust clouds.</strong> Without <code>--parity</code>, Rust still uses
+    its own seeded generator. Density and field size match, but individual cloud positions
+    differ; use parity mode for pixel-span comparisons.</li>
+  </ul>
+
+  <h2>Reproduce</h2>
+  <p><code>python3.14 scripts/export_cloud_layout.py</code></p>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_tui.py
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py --out reports/terrain-2026-12-02/py-row15
+  --shots 2.2 --cols 100 --rows 30 --layers terrain --freeze</code></p>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_rust.py
+  --scenario terrain --layers terrain --freeze --parity --out reports/terrain-2026-12-02/rust-row15</code></p>
+  <p><code>python3 scripts/terrain_diff.py --python reports/terrain-2026-12-02/py-row15-1.txt
+  --python-row 15 --rust reports/terrain-2026-12-02/rust-row15/terrain-1.txt --rust-row 15</code></p>
+</div>
+</body>
+</html>

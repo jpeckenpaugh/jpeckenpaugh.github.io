@@ -49,6 +49,39 @@ time out or add a key event. For multi-screen sequences, prefer **one capture
 run per state** — some builds exit or change modes after a confirm, and a
 single run cannot snapshot a screen that no longer exists.
 
+## Terrain isolation (Python vs Rust)
+
+Both renderers accept a capture-only layer mask and a frozen scene clock:
+
+```bash
+# Python: sky + ground + road only, no props/actors/HUD, clouds frozen
+uv run --no-project --with pyte --with pillow python scripts/capture_tui.py \
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py \
+  --out /tmp/terrain/py-row15 --shots 2.2 --cols 100 --rows 30 \
+  --layers terrain --freeze
+
+# Rust: same mask/state. --parity loads Python's cloud layout so sky spans match.
+python3.14 scripts/export_cloud_layout.py
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \
+  --scenario terrain --layers terrain --freeze --parity --out /tmp/terrain/rust-row15
+```
+
+`terrain` = `sky,ground,road`. Other layers: `decor`, `props`, `actors`,
+`battle`, `hud`; `all` is the default. `LOKARTA_FREEZE=1` pins cloud drift and
+the scene clock, which the scripts set via `--freeze`. `--parity` sets
+`LOKARTA_PARITY=1`, which makes Rust load `docs/data/cloud_layout.json`.
+
+Class-map diff (ignores glyph/colour scatter, checks sky/ground spans, road
+bounds, edges, crossroad bands):
+
+```bash
+python3 scripts/terrain_diff.py \
+  --python /tmp/terrain/py-row15-1.txt --python-row 15 \
+  --rust /tmp/terrain/rust-row15/terrain-1.txt --rust-row 15
+```
+
+Reference captures and results: `reports/terrain-2026-12-02/index.html`.
+
 ## Report
 
 ```bash

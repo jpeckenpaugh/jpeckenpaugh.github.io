@@ -11,13 +11,13 @@ use crate::canvas::Canvas;
 use crate::data::Data;
 use crate::depth;
 use crate::frame::FrameContext;
-use crate::world::SCREEN_W;
+use crate::world::{SCREEN_W, WORLD_W};
 
 pub const SKY_LAYER_HEIGHT: i32 = 124;
 pub const SKY_LAYER_BASE_BOTTOM: i32 = 24;
-/// Wide enough that clouds enter and leave the viewport naturally. Two and a
-/// half screens keeps the 100-column slice populated without a dense sky.
-pub const SKY_FIELD_W: i32 = 240;
+/// Match `travel_v01.spawn_clouds_wide`: the cloud field spans the whole
+/// avenue, not just the viewport, so density matches the Python reference.
+pub const SKY_FIELD_W: i32 = WORLD_W;
 /// Fixed seed so captures start from the same cloud layout.
 const CLOUD_SEED: u64 = 14_113;
 const TICK: f32 = 0.033;
@@ -90,7 +90,9 @@ pub fn draw(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     FIELD.with(|cell| {
         let mut slot = cell.borrow_mut();
         let sky = slot.get_or_insert_with(|| Sky::new(data));
-        sky.update(TICK);
+        if !ctx.frozen {
+            sky.update(TICK);
+        }
         sky.draw(canvas, data, ctx);
     });
 }
@@ -123,33 +125,11 @@ impl Sky {
             })
             .collect();
 
-        let count = (((SCREEN_W * SKY_LAYER_HEIGHT) as f32) / 240.0)
-            .round()
-            .clamp(20.0, 72.0) as usize;
-        let mut rng = Rng::new(CLOUD_SEED);
-        let mut clouds = Vec::with_capacity(count);
-        if !templates.is_empty() {
-            for _ in 0..count {
-                let template = rng.below(templates.len() as u32) as usize;
-                let t = &templates[template];
-                let y_max = (SKY_LAYER_HEIGHT - t.height).max(0);
-                let y = if y_max > 0 {
-                    rng.below((y_max + 1) as u32) as i32
-                } else {
-                    0
-                };
-                let x_min = -(t.width.max(1) / 2);
-                let span = (SKY_FIELD_W - x_min).max(1) as u32;
-                let x = (x_min + rng.below(span) as i32) as f32;
-                let speed = cloud_speed(t.size, y, &mut rng);
-                clouds.push(Cloud {
-                    x,
-                    y,
-                    speed,
-                    template,
-                });
-            }
-        }
+        let clouds = if parity_mode() {
+            load_parity_clouds(data, &templates).unwrap_or_else(|| spawn_clouds(&templates))
+        } else {
+            spawn_clouds(&templates)
+        };
 
         Sky {
             clouds,
@@ -168,20 +148,26 @@ impl Sky {
         let top = bottom - (SKY_LAYER_HEIGHT - 1);
         // The scene clock is authoritative; the internal accumulator keeps the
         // field moving when a caller drives `Sky` directly (tests, captures).
-        let time = self.time.max(ctx.time);
+        // Frozen captures pin the field so Python/Rust layouts are comparable.
+        let time = if ctx.frozen {
+            0.0
+        } else {
+            self.time.max(ctx.time)
+        };
         for cloud in &self.clouds {
             let Some(t) = self.templates.get(cloud.template) else {
                 continue;
             };
             let width = t.width.max(1) as f32;
-            let period = SKY_FIELD_W as f32 + width;
-            // The camera is folded into the wrap so the field tiles across the
-            // whole avenue instead of running out at the right edge.
-            let mut x = (cloud.x - cloud.speed * time - ctx.camera_x as f32) % period;
-            if x < 0.0 {
-                x += period;
+            // Match `travel_v01`: cloud.x is the world-space left edge. Drift it
+            // in world space, wrap it once it has fully passed the left edge,
+            // and only then subtract the camera.
+            let mut field_x = cloud.x - cloud.speed * time;
+            while field_x + width < 0.0 {
+                field_x = SKY_FIELD_W as f32 + field_x + width;
             }
-            let x0 = (x - width).round() as i32;
+            // Python uses int(cloud_x) - camera_x, i.e. truncation toward zero.
+            let x0 = (field_x - ctx.camera_x as f32) as i32;
             for (dy, row) in t.art.iter().enumerate() {
                 let y = top + cloud.y + dy as i32;
                 if y < 0 || y >= ctx.sky_rows {
@@ -200,6 +186,79 @@ impl Sky {
             }
         }
     }
+}
+
+fn parity_mode() -> bool {
+    ["LOKARTA_PARITY", "LOKARTA_CLOUD_FIXTURE"]
+        .iter()
+        .any(|key| {
+            matches!(
+                std::env::var(key)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+}
+
+/// Deterministic Rust-side cloud field used for normal gameplay.
+fn spawn_clouds(templates: &[Template]) -> Vec<Cloud> {
+    let count = (((SKY_FIELD_W * SKY_LAYER_HEIGHT) as f32) / 240.0)
+        .round()
+        .clamp(20.0, 96.0) as usize;
+    let mut rng = Rng::new(CLOUD_SEED);
+    let mut clouds = Vec::with_capacity(count);
+    if templates.is_empty() {
+        return clouds;
+    }
+    for _ in 0..count {
+        let template = rng.below(templates.len() as u32) as usize;
+        let t = &templates[template];
+        let y_max = (SKY_LAYER_HEIGHT - t.height).max(0);
+        let y = if y_max > 0 {
+            rng.below((y_max + 1) as u32) as i32
+        } else {
+            0
+        };
+        let x_min = -(t.width.max(1) / 2);
+        let span = (SKY_FIELD_W - x_min).max(1) as u32;
+        let x = (x_min + rng.below(span) as i32) as f32;
+        let speed = cloud_speed(t.size, y, &mut rng);
+        clouds.push(Cloud {
+            x,
+            y,
+            speed,
+            template,
+        });
+    }
+    clouds
+}
+
+/// Load the Python-generated cloud layout used by parity captures. The cloud
+/// field is generative, but this keeps the two builds' sky spans identical.
+fn load_parity_clouds(data: &Data, templates: &[Template]) -> Option<Vec<Cloud>> {
+    let path = data
+        .root
+        .join("docs")
+        .join("data")
+        .join("cloud_layout.json");
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let items = value.get("clouds")?.as_array()?;
+    let mut clouds = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item.get("id")?.as_str()?;
+        let template = templates.iter().position(|t| t.id == id)?;
+        clouds.push(Cloud {
+            x: item.get("x")?.as_f64()? as f32,
+            y: item.get("y")?.as_f64()? as i32,
+            speed: item.get("speed")?.as_f64()? as f32,
+            template,
+        });
+    }
+    Some(clouds)
 }
 
 /// Bottom of the sky layer in screen space; rises as the ground rises.
@@ -264,7 +323,7 @@ mod tests {
         let data = Data::load().expect("assets");
         let a = Sky::new(&data);
         let b = Sky::new(&data);
-        assert_eq!(a.clouds.len(), 52);
+        assert_eq!(a.clouds.len(), 96);
         assert_eq!(a.clouds.len(), b.clouds.len());
         for (ca, cb) in a.clouds.iter().zip(b.clouds.iter()) {
             assert_eq!(ca.x, cb.x);

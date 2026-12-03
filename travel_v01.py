@@ -90,6 +90,37 @@ DARK_GOLD_PEBBLE_COLORS = [
     "\x1b[38;2;198;156;48m",
 ]
 
+# Capture/debug layer mask. The game always draws "all"; the capture tooling can
+# ask for a subset to isolate one part of the scene.
+LAYER_ORDER = ("sky", "ground", "road", "decor", "props", "actors", "battle", "hud")
+LAYER_ALIASES = {
+    "terrain": ("sky", "ground", "road"),
+    "world": ("sky", "ground", "road", "decor", "props", "actors"),
+}
+
+
+def resolve_layers(layers: object = None) -> set[str]:
+    """Resolve a layer mask from an argument or ``LOKARTA_LAYERS``.
+
+    ``all`` (the default) preserves normal rendering. ``terrain`` is shorthand
+    for sky + ground + road, the first isolation target for Python/Rust parity.
+    """
+    raw = os.environ.get("LOKARTA_LAYERS", "all") if layers is None else layers
+    if isinstance(raw, str):
+        tokens = [part.strip().lower() for part in raw.split(",") if part.strip()]
+    else:
+        tokens = [str(part).strip().lower() for part in raw]  # type: ignore[union-attr]
+    if not tokens or "all" in tokens:
+        return set(LAYER_ORDER)
+    resolved: set[str] = set()
+    for token in tokens:
+        if token == "none":
+            continue
+        resolved.update(LAYER_ALIASES.get(token, (token,)))
+    if "road" in resolved:
+        resolved.add("ground")
+    return {layer for layer in resolved if layer in LAYER_ORDER}
+
 
 def current_address_label(position: int) -> str:
     pos = int(position)
@@ -2680,7 +2711,9 @@ def render(
     story_message: dict | None = None,
     story_message_progress: float = 1.0,
     story_battle: dict | None = None,
+    layers: object = None,
 ) -> str:
+    active_layers = resolve_layers(layers)
     canvas = [[" " for _ in range(world.SCREEN_W)] for _ in range(world.SCREEN_H)]
     battle_uses_scene_actors = isinstance(story_battle, dict) and bool(story_battle) and str(story_battle.get("kind", "")) == "mushy_crow"
     battle_mushroom_house = str(story_battle.get("scene_mushroom_house", HOUSE_10_VIAL_LABEL)) if isinstance(story_battle, dict) else HOUSE_10_VIAL_LABEL
@@ -2834,69 +2867,77 @@ def render(
                 "z_bias": 25,
             })
 
-    for cloud in clouds:
-        template = cloud["template"]
-        x0 = int(cloud["x"]) - camera_x
-        y0 = int(cloud["y"])
-        for dy, row in enumerate(template["rows"]):
-            layer_y = y0 + dy
-            y = sky_layer_top + layer_y
-            if y < sky_zone.y or y > sky_zone.y1:
-                continue
-            for dx, cell in enumerate(row):
-                x = x0 + dx
-                if 0 <= x < world.SCREEN_W and cell != " ":
-                    canvas[y][x] = cell
+    if "sky" in active_layers:
+        for cloud in clouds:
+            template = cloud["template"]
+            x0 = int(cloud["x"]) - camera_x
+            y0 = int(cloud["y"])
+            for dy, row in enumerate(template["rows"]):
+                layer_y = y0 + dy
+                y = sky_layer_top + layer_y
+                if y < sky_zone.y or y > sky_zone.y1:
+                    continue
+                for dx, cell in enumerate(row):
+                    x = x0 + dx
+                    if 0 <= x < world.SCREEN_W and cell != " ":
+                        canvas[y][x] = cell
 
-    draw_world_scene_sprites(draw_backside=True)
-    # Once objects pass the horizon, projected screen Y compresses and can invert
-    # their relative near/far order. Use true world depth for the backside pass.
-    backside_drawables.sort(key=lambda item: (int(item.get("horizon_depth", 0)), int(item.get("z_bias", 0))))
-    for drawable in backside_drawables:
-        rows = drawable.get("rows", [])
-        if isinstance(rows, list) and drawable.get("house_sprite"):
+    if "props" in active_layers:
+        draw_world_scene_sprites(draw_backside=True)
+        # Once objects pass the horizon, projected screen Y compresses and can invert
+        # their relative near/far order. Use true world depth for the backside pass.
+        backside_drawables.sort(key=lambda item: (int(item.get("horizon_depth", 0)), int(item.get("z_bias", 0))))
+        for drawable in backside_drawables:
+            rows = drawable.get("rows", [])
+            if isinstance(rows, list) and drawable.get("house_sprite"):
+                label = str(drawable.get("label", "")).strip()
+                occupant_rows = [] if (battle_uses_scene_actors and label == battle_mushroom_house) else apply_blink_to_rows(house_occupants.get(label, []), house_blink_states.get(label))
+                occupant_pose = house_occupant_poses.get(label) if occupant_rows else None
+                draw_house_sprite(
+                    canvas,
+                    drawable,
+                    occupant_rows=occupant_rows,
+                    occupant_pose=occupant_pose,
+                    window_objects=house_window_objects.get(label, []),
+                )
+            elif isinstance(rows, list):
+                draw_sprite(canvas, rows, int(drawable.get("x", 0)), int(drawable.get("y", 0)))
             label = str(drawable.get("label", "")).strip()
-            occupant_rows = [] if (battle_uses_scene_actors and label == battle_mushroom_house) else apply_blink_to_rows(house_occupants.get(label, []), house_blink_states.get(label))
-            occupant_pose = house_occupant_poses.get(label) if occupant_rows else None
-            draw_house_sprite(
-                canvas,
-                drawable,
-                occupant_rows=occupant_rows,
-                occupant_pose=occupant_pose,
-                window_objects=house_window_objects.get(label, []),
-            )
-        elif isinstance(rows, list):
-            draw_sprite(canvas, rows, int(drawable.get("x", 0)), int(drawable.get("y", 0)))
-        label = str(drawable.get("label", "")).strip()
-        if label:
-            draw_label(
-                canvas,
-                label,
-                int(drawable.get("label_x", 0)),
-                int(drawable.get("label_y", 0)),
-                color="\x1b[38;2;245;245;245m",
-            )
+            if label:
+                draw_label(
+                    canvas,
+                    label,
+                    int(drawable.get("label_x", 0)),
+                    int(drawable.get("label_y", 0)),
+                    color="\x1b[38;2;245;245;245m",
+                )
 
-    for i in range(ground_zone.height):
-        y = ground_zone.y + i
-        src_index = ground_slice_start + i
-        src = ground_rows[src_index] if 0 <= src_index < len(ground_rows) else ""
-        cells = world.ansi_line_to_cells(src, TRAVEL_WORLD_WIDTH)
-        road_width = world.road_width_for_horizon_distance(i)
-        crossroad_phase = world.crossroad_row_phase(src_index)
-        row_cells = overlay_crossroad_row(cells, src_index, 12051701 + src_index)
-        row_cells = build_road_pushed_row(row_cells, road_width, 9051701 + src_index, crossroad_phase=crossroad_phase)
-        viewport_cells = row_cells[camera_x:camera_x + world.SCREEN_W]
-        for x, cell in enumerate(viewport_cells):
-            if cell != " ":
-                canvas[y][x] = cell
-        row_pebbles = collectible_pebbles.get(src_index, {})
-        for world_x, cell in row_pebbles.items():
-            screen_x = int(world_x) - int(camera_x)
-            if 0 <= screen_x < world.SCREEN_W:
-                canvas[y][screen_x] = cell
+    if "ground" in active_layers:
+        for i in range(ground_zone.height):
+            y = ground_zone.y + i
+            src_index = ground_slice_start + i
+            src = ground_rows[src_index] if 0 <= src_index < len(ground_rows) else ""
+            cells = world.ansi_line_to_cells(src, TRAVEL_WORLD_WIDTH)
+            if "road" in active_layers:
+                road_width = world.road_width_for_horizon_distance(i)
+                crossroad_phase = world.crossroad_row_phase(src_index)
+                row_cells = overlay_crossroad_row(cells, src_index, 12051701 + src_index)
+                row_cells = build_road_pushed_row(row_cells, road_width, 9051701 + src_index, crossroad_phase=crossroad_phase)
+            else:
+                row_cells = cells
+            viewport_cells = row_cells[camera_x:camera_x + world.SCREEN_W]
+            for x, cell in enumerate(viewport_cells):
+                if cell != " ":
+                    canvas[y][x] = cell
+            if "decor" in active_layers:
+                row_pebbles = collectible_pebbles.get(src_index, {})
+                for world_x, cell in row_pebbles.items():
+                    screen_x = int(world_x) - int(camera_x)
+                    if 0 <= screen_x < world.SCREEN_W:
+                        canvas[y][screen_x] = cell
 
-    draw_world_scene_sprites(draw_backside=False)
+    if "props" in active_layers:
+        draw_world_scene_sprites(draw_backside=False)
 
     avatar_display_rows = apply_blink_to_rows(avatar_rows, avatar_blink)
     avatar = build_avatar_placement(avatar_display_rows)
@@ -2927,7 +2968,7 @@ def render(
         )
     else:
         walker_draw_rows = apply_blink_to_rows(walker_draw_rows, walking_mushroom_blink)
-    if isinstance(walker_draw_rows, list) and walker_draw_rows:
+    if "actors" in active_layers and isinstance(walker_draw_rows, list) and walker_draw_rows:
         ground_start = world.landscape_ground_window_start(landscape_position)
         walker_world_row = int(walking_mushroom.get("world_row", 0))
         walker_screen_y = int(ground_zone.y) + (walker_world_row - ground_start) - max(0, len(walker_draw_rows) - 1)
@@ -2954,7 +2995,7 @@ def render(
         )
     else:
         fairy_rows = apply_blink_to_rows(fairy_rows, walking_fairy_blink)
-    if isinstance(fairy_rows, list) and fairy_rows:
+    if "actors" in active_layers and isinstance(fairy_rows, list) and fairy_rows:
         ground_start = world.landscape_ground_window_start(landscape_position)
         fairy_world_row = int(walking_fairy.get("world_row", 0))
         fairy_screen_y = int(ground_zone.y) + (fairy_world_row - ground_start) - max(0, len(fairy_rows) - 1)
@@ -2972,7 +3013,7 @@ def render(
                 "base_y": fairy_screen_y + max(0, len(fairy_rows) - 1),
                 "z_bias": 13,
             })
-    if not battle_uses_scene_actors:
+    if "actors" in active_layers and not battle_uses_scene_actors:
         foreground_drawables.append({
             "x": int(avatar["x"]),
             "y": int(avatar["y"]),
@@ -2982,7 +3023,7 @@ def render(
         })
 
     foreground_drawables.sort(key=lambda item: (int(item.get("base_y", 0)), int(item.get("z_bias", 0)), int(item.get("y", 0)), int(item.get("x", 0))))
-    for drawable in foreground_drawables:
+    for drawable in (foreground_drawables if ("props" in active_layers or "actors" in active_layers) else []):
         rows = drawable.get("rows", [])
         if isinstance(rows, list) and drawable.get("house_sprite"):
             label = str(drawable.get("label", "")).strip()
@@ -3006,7 +3047,7 @@ def render(
                 int(drawable.get("label_y", 0)),
                 color="\x1b[38;2;245;245;245m",
             )
-    for crow_index, crow in enumerate(crow_states):
+    for crow_index, crow in enumerate(crow_states if "actors" in active_layers else []):
         if battle_uses_scene_actors and crow_index == battle_crow_index:
             continue
         if str(crow.get("mode", "")) in {"resting", "hidden"}:
@@ -3021,15 +3062,15 @@ def render(
             )
 
     ground_start = world.landscape_ground_window_start(landscape_position)
-    for projectile in thrown_pebbles:
+    for projectile in (thrown_pebbles if "actors" in active_layers else []):
         screen_x = int(round(float(projectile.get("world_x", 0.0)))) - int(camera_x)
         world_row = int(round(float(projectile.get("world_row", 0.0))))
         screen_y = int(ground_zone.y) + (world_row - ground_start)
         if 0 <= screen_x < world.SCREEN_W and int(ground_zone.y) <= screen_y <= int(ground_zone.y1):
             canvas[screen_y][screen_x] = str(projectile.get("cell", "o"))
-    if avatar_facing == "back" and not battle_uses_scene_actors:
+    if "actors" in active_layers and avatar_facing == "back" and not battle_uses_scene_actors:
         draw_sprite(canvas, avatar_display_rows, int(avatar["x"]), int(avatar["y"]))
-    if isinstance(story_battle, dict) and story_battle:
+    if "battle" in active_layers and isinstance(story_battle, dict) and story_battle:
         battle_mushy_rows = apply_blink_to_rows(house_occupants.get(battle_mushroom_house, []), house_blink_states.get(battle_mushroom_house))
         battle_crow_rows = crow_frames.get("resting", crow_frames.get("primary", []))
         if 0 <= battle_crow_index < len(crow_states):
@@ -3043,6 +3084,9 @@ def render(
             mushy_rows=battle_mushy_rows,
             crow_rows=battle_crow_rows,
         )
+
+    if "hud" not in active_layers:
+        return "\n".join("".join(row) for row in canvas)
 
     controls = "[up/down travel][left/right strafe][t throw][a interact][q quit]"
     pebble_label = f"Pebbles: {max(0, int(pebble_count))}"
@@ -3088,6 +3132,7 @@ def render(
 
 def main(world_story_mode: bool = False) -> None:
     base = os.getcwd()
+    frozen = os.environ.get("LOKARTA_FREEZE", "").strip().lower() in {"1", "true", "yes", "on"}
     objects = world.load_json(os.path.join(base, "legacy", "data", "objects.json"))
     colors = world.load_json(os.path.join(base, "legacy", "data", "colors.json"))
     opponents = world.load_json(os.path.join(base, "legacy", "data", "opponents.json"))
@@ -3493,12 +3538,13 @@ def main(world_story_mode: bool = False) -> None:
                             house_mushroom_step_states[label] = state
                         if label in house_fairy_frames and updated_pose != prior_pose:
                             house_fairy_flap_states[label] = {"active": True, "sequence_index": 0, "accum": 0.0}
-            for cloud in clouds:
-                speed = float(cloud.get("speed", 1.0))
-                cloud["x"] = float(cloud.get("x", 0.0)) - (speed * dt)
-                width = int(cloud["template"]["width"])
-                if cloud["x"] + width < 0:
-                    cloud["x"] = TRAVEL_WORLD_WIDTH + (cloud["x"] + width)
+            if not frozen:
+                for cloud in clouds:
+                    speed = float(cloud.get("speed", 1.0))
+                    cloud["x"] = float(cloud.get("x", 0.0)) - (speed * dt)
+                    width = int(cloud["template"]["width"])
+                    if cloud["x"] + width < 0:
+                        cloud["x"] = TRAVEL_WORLD_WIDTH + (cloud["x"] + width)
 
             key = world.read_key_nonblocking()
             if key == "q":
@@ -3676,7 +3722,7 @@ def main(world_story_mode: bool = False) -> None:
                 thrown_pebbles=thrown_pebbles,
                 pebble_count=pebble_count,
                 throw_cooldown=throw_cooldown,
-                game_time_seconds=game_time_seconds,
+                game_time_seconds=0.0 if frozen else game_time_seconds,
                 address_label=current_address_label(landscape_position),
                 scene_label=scene_label,
                 center_object_id=center_object_id,

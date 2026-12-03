@@ -16,6 +16,96 @@ use crate::sky;
 use crate::throw;
 use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_H, SCREEN_W, WORLD_W};
 
+/// Capture/debug layer mask. Defaults to `all` so gameplay is unchanged.
+#[derive(Clone, Copy)]
+pub struct Layers {
+    pub sky: bool,
+    pub ground: bool,
+    pub props: bool,
+    pub actors: bool,
+    pub hud: bool,
+}
+
+impl Layers {
+    pub const fn all() -> Self {
+        Layers {
+            sky: true,
+            ground: true,
+            props: true,
+            actors: true,
+            hud: true,
+        }
+    }
+
+    pub fn from_env() -> Self {
+        Self::from_spec(&std::env::var("LOKARTA_LAYERS").unwrap_or_else(|_| "all".into()))
+    }
+
+    pub fn from_spec(spec: &str) -> Self {
+        let raw = spec.trim().to_ascii_lowercase();
+        if raw.is_empty() || raw.split(',').any(|part| part.trim() == "all") {
+            return Self::all();
+        }
+        let mut layers = Layers {
+            sky: false,
+            ground: false,
+            props: false,
+            actors: false,
+            hud: false,
+        };
+        for part in raw.split(',') {
+            match part.trim() {
+                "terrain" => {
+                    layers.sky = true;
+                    layers.ground = true;
+                }
+                "world" => {
+                    layers.sky = true;
+                    layers.ground = true;
+                    layers.props = true;
+                    layers.actors = true;
+                }
+                "sky" => layers.sky = true,
+                "ground" | "road" => layers.ground = true,
+                "props" => layers.props = true,
+                "actors" | "player" => layers.actors = true,
+                "hud" => layers.hud = true,
+                _ => {}
+            }
+        }
+        layers
+    }
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+
+    #[test]
+    fn layer_spec_defaults_to_all() {
+        let all = Layers::from_spec("all");
+        assert!(all.sky && all.ground && all.props && all.actors && all.hud);
+        assert!(Layers::from_spec("").hud);
+    }
+
+    #[test]
+    fn terrain_is_sky_and_ground_only() {
+        let layers = Layers::from_spec("terrain");
+        assert!(layers.sky);
+        assert!(layers.ground);
+        assert!(!layers.props);
+        assert!(!layers.actors);
+        assert!(!layers.hud);
+    }
+
+    #[test]
+    fn named_layers_are_additive() {
+        let layers = Layers::from_spec("sky,hud");
+        assert!(layers.sky && layers.hud);
+        assert!(!layers.ground && !layers.props && !layers.actors);
+    }
+}
+
 pub fn draw_world(
     canvas: &mut Canvas,
     data: &Data,
@@ -23,18 +113,29 @@ pub fn draw_world(
     view: &StreetView,
     ctx: &FrameContext,
 ) {
+    let layers = Layers::from_env();
     canvas.clear();
-    draw_sky(canvas, data, ctx);
-    ground::draw(canvas, data, ctx);
+    if layers.sky {
+        draw_sky(canvas, data, ctx);
+    }
+    if layers.ground {
+        ground::draw(canvas, data, ctx);
+    }
     // Trees and houses are foreground props in travel_v01: both are drawn
     // after the ground rows so their full silhouettes stay visible.
-    draw_treeline(canvas, data, ctx);
-    draw_flowers(canvas, data, ctx);
-    houses::draw(canvas, data, ctx);
-    draw_actors(canvas, data, player, view, ctx);
-    throw::draw(canvas, ctx);
-    draw_player(canvas, data, player, view, ctx);
-    hud::draw(canvas, data, player, view, ctx);
+    if layers.props {
+        draw_treeline(canvas, data, ctx);
+        draw_flowers(canvas, data, ctx);
+        houses::draw(canvas, data, ctx);
+    }
+    if layers.actors {
+        draw_actors(canvas, data, player, view, ctx);
+        throw::draw(canvas, ctx);
+        draw_player(canvas, data, player, view, ctx);
+    }
+    if layers.hud {
+        hud::draw(canvas, data, player, view, ctx);
+    }
 }
 
 fn draw_sky(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {

@@ -123,8 +123,10 @@ def load_font(path: str, size: int) -> ImageFont.FreeTypeFont:
 def render(screen: pyte.Screen, path: str, cols: int, rows: int,
            font_path: str, font_size: int) -> None:
     """Rasterise the current virtual screen to a PNG that looks like a terminal."""
-    cw = max(6, int(font_size * 0.62))   # approximate cell width for the font
-    ch = int(font_size * 1.28)           # approximate cell height
+    # Match capture_rust.py's 10x19 cells at font size 15 so Python and Rust
+    # snapshots share the same 1024x594 canvas.
+    cw = max(6, int(round(font_size * 2 / 3)))
+    ch = max(8, int(round(font_size * 19 / 15)))
     img = Image.new("RGB", (cw * cols + 24, ch * rows + 24), BG_OVERRIDE)
     draw = ImageDraw.Draw(img)
     font = load_font(font_path, font_size)
@@ -173,6 +175,8 @@ def main() -> int:
                     help="interpreter used to run the game (default: this one)")
     ap.add_argument("--font-size", type=int, default=15)
     ap.add_argument("--font", default="/System/Library/Fonts/Menlo.ttc")
+    ap.add_argument("--layers", default=None, help="LOKARTA_LAYERS mask, e.g. terrain")
+    ap.add_argument("--freeze", action="store_true", help="set LOKARTA_FREEZE=1")
     args = ap.parse_args()
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
@@ -188,6 +192,10 @@ def main() -> int:
         os.chdir(args.cwd)
         os.environ["TERM"] = "xterm-256color"
         os.environ["LANG"] = "en_US.UTF-8"
+        if args.layers is not None:
+            os.environ["LOKARTA_LAYERS"] = args.layers
+        if args.freeze:
+            os.environ["LOKARTA_FREEZE"] = "1"
         os.execvp(args.python, [args.python, args.script])
 
     # Tell the child how big its terminal is (TIOCSWINSZ), else it may default
@@ -241,7 +249,8 @@ def main() -> int:
         json.dump({
             "script": args.script, "cwd": os.path.abspath(args.cwd),
             "cols": args.cols, "rows": args.rows, "shots": made,
-            "python": args.python, "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "python": args.python, "layers": args.layers, "freeze": args.freeze,
+            "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         }, fh, indent=2)
 
     print(f"captured {made} shot(s) to {args.out}-*.png")
