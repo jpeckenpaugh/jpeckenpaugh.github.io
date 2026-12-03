@@ -94,6 +94,12 @@ SCENARIOS = {
         + [(2.2 + 0.1 * i, DOWN) for i in range(30)],
         [6.0],
     ),
+    "collision": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)]
+        + [(4.0, LEFT * 30)],
+        [5.0],
+    ),
     # Start x is 550 (world centre); six lefts put the player on Mushy's
     # x=515 door radius.
     "door": (

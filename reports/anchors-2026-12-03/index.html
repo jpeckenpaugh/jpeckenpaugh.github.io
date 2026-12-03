@@ -57,11 +57,30 @@
     <figure><img src="py-row35-1.png" alt="Python row 35"><figcaption>Python reference — labels at row 13</figcaption></figure>
   </div>
 
+  <h2>Inhabitants move inside the house</h2>
+  <p>The same scene at two deterministic phases. Occupants are drawn only in
+  <code>?</code> window cells, so they disappear between the two windows and
+  reappear as they pass. Houses use separate palettes, eye colours, and hat
+  bands from <code>docs/data/house_layout.json</code>.</p>
+  <div class="pair">
+    <figure><img src="after-rust-row35/terrain35-1.png" alt="Rust row 35 phase 1"><figcaption>Phase 12.0 — #11’s fairy is between windows; #10’s mushroom is behind a window</figcaption></figure>
+    <figure><img src="after-rust-row35-phase2/terrain35-1.png" alt="Rust row 35 phase 2"><figcaption>Phase 13.5 — the fairy has moved into #11’s right window</figcaption></figure>
+  </div>
+
   <h2>Row 45 — before / after / Python</h2>
   <div class="triple">
     <figure><img src="before-rust-row45/terrain45-1.png" alt="Rust before row 45"><figcaption>Rust before — avenue houses culled entirely by row proximity</figcaption></figure>
     <figure><img src="after-rust-row45/terrain45-1.png" alt="Rust after row 45"><figcaption>Rust after — houses now near the top, as in Python</figcaption></figure>
     <figure><img src="py-row45-1.png" alt="Python row 45"><figcaption>Python reference — labels at row 3</figcaption></figure>
+  </div>
+
+  <h2>Collision — walk left into the #10 house</h2>
+  <p>After 15 rows of travel, 30 left presses put the player at the road edge.
+  The player cannot enter the facade or off-road trees; the ambient mushroom
+  and fairy also block their cells.</p>
+  <div class="pair">
+    <figure><img src="py-collision-1.png" alt="Python collision"><figcaption>Python — road-clamped player at the #10 edge</figcaption></figure>
+    <figure><img src="rust-collision/collision-1.png" alt="Rust collision"><figcaption>Rust — same road-clamped stop</figcaption></figure>
   </div>
 
   <h2>Proof of anchoring</h2>
@@ -88,21 +107,36 @@
       <code>flower_box_small</code> pass. The Rust-only flower boxes were not in
       the Python reference. The <code>*</code> ground scatter remains keyed by
       world row/column and is already anchored.</li>
+    <li><strong>Interhouse trees:</strong> ported Python’s between-house tree
+      layout from <code>docs/data/house_layout.json</code>; they draw in the
+      same house pass at each avenue depth.</li>
+    <li><strong>Occupant variation:</strong> each house number now gets its
+      Python accent/eye palette and mushroom hat band. Mushrooms use front/back
+      walk frames; fairies use their flap frames.</li>
+    <li><strong>Occupant patrol:</strong> each occupant slides across the house
+      interior and is clipped to the <code>?</code> windows. It disappears
+      between windows instead of being pinned to one opening.</li>
+    <li><strong>Collision:</strong> player x is clamped to the road corridor
+      (opening to full width on crossroad rows), and ambient mushroom/fairy
+      positions block the player. Houses and off-road trees are no longer
+      walk-through because they are outside the corridor. Unit tests cover both
+      road clamp and actor blocking.</li>
   </ul>
 
   <h2>Still open</h2>
   <ul>
-    <li><strong>Interhouse trees:</strong> Python draws trees between facades;
-      Rust has not ported those yet. This is the one row-45 span difference.</li>
-    <li><strong>Occupant frames:</strong> house window occupants match position,
-      but their blink/frame phase can differ because blink is not yet ported.</li>
+    <li><strong>Occupant timing:</strong> Rust uses a deterministic continuous
+      patrol; Python uses a random stepped pose update. Positions and
+      visibility are equivalent, but the exact frame phase differs.</li>
+    <li><strong>Occupant blink:</strong> frame phase is not ported yet.</li>
     <li><strong>Ground scatter:</strong> generative glyph differences remain.</li>
     <li><strong>House/layer ordering:</strong> houses are currently drawn after
       horizon foreground; Python sorts houses and trees together by base row and
-      z-bias.</li>
+      z-bias. One row-45 span difference remains at a tree edge.</li>
   </ul>
 
   <h2>Reproduce</h2>
+  <p><code>python3.14 scripts/export_house_layout.py</code></p>
   <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_rust.py
   --scenario terrain25 --layers terrain,horizon,houses,player,ambient
   --freeze --parity --no-blink --actor-warmup 12

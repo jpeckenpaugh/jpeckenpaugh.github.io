@@ -68,6 +68,20 @@ pub fn startle_at(world_x: f32, row: i32) {
     });
 }
 
+/// True when the player would walk into an ambient actor. The actors are on
+/// the road, so this is a simple same-row AABB check.
+pub fn blocked(world_x: i32, row: i32) -> bool {
+    ACTORS.with(|slot| {
+        let actors = slot.borrow();
+        let mushroom = (actors.mushroom.world_row - row).abs() <= 5
+            && actors.mushroom.state != mushroom::MushroomState::Hidden
+            && (world_x as f32 - actors.mushroom.x).abs() < 6.0;
+        let fairy = (actors.fairy.world_row - row).abs() <= 5
+            && (world_x as f32 - actors.fairy.x).abs() < 7.0;
+        mushroom || fairy
+    })
+}
+
 /// Update and draw both ambient actors. The mushroom patrols around house #9
 /// and burrows when the player gets close; the fairy crosses Ave A.
 pub fn draw(canvas: &mut Canvas, data: &Data, player: &Player, ctx: &FrameContext) {
@@ -103,4 +117,16 @@ pub fn draw(canvas: &mut Canvas, data: &Data, player: &Player, ctx: &FrameContex
         actors.mushroom.draw(canvas, data, ctx);
         actors.fairy.draw(canvas, data, ctx);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ambient_actors_block_the_player_at_their_world_positions() {
+        assert!(blocked(466, 35), "mushroom home is solid");
+        assert!(blocked(627, 31), "fairy start is solid");
+        assert!(!blocked(550, 35), "road centre is clear");
+    }
 }

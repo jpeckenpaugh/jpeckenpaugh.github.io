@@ -42,9 +42,9 @@ use battle::{draw_battle, draw_defeat_overlay, draw_victory_overlay, Battle, Pha
 use canvas::Canvas;
 use data::Data;
 use world::{
-    address, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_levelup, draw_shop,
-    draw_street, draw_title, draw_victory, menu_entries, Dialog, Player, StreetView, SCREEN_H,
-    SCREEN_W, SHOP_STOCK, WORLD_W,
+    address, clamp_player_x, draw_choice, draw_dialog, draw_game_over, draw_journal, draw_levelup,
+    draw_shop, draw_street, draw_title, draw_victory, menu_entries, Dialog, Player, StreetView,
+    SCREEN_H, SCREEN_W, SHOP_STOCK, WORLD_W,
 };
 
 enum AfterDialog {
@@ -334,12 +334,18 @@ fn main() -> std::io::Result<()> {
             }
             State::Street => match key.code {
                 KeyCode::Left | KeyCode::Char('h') => {
-                    player.x = (player.x - 6).max(0);
+                    let target = clamp_player_x(player.x - 6, player.row);
+                    if !actors::blocked(target, player.row) {
+                        player.x = target;
+                    }
                     facing = "left";
                     moving_until = Instant::now() + Duration::from_millis(320);
                 }
                 KeyCode::Right | KeyCode::Char('l') => {
-                    player.x = (player.x + 6).min(WORLD_W - 2);
+                    let target = clamp_player_x(player.x + 6, player.row);
+                    if !actors::blocked(target, player.row) {
+                        player.x = target;
+                    }
                     facing = "right";
                     moving_until = Instant::now() + Duration::from_millis(320);
                 }

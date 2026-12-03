@@ -107,8 +107,11 @@ Result pages: `reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`,
 Avenue facades now use Python's six-band layout, road-relative x, and
 `horizon_depth_state` projection. House labels match Python exactly at rows
 25/35/45 (rows 23/13/3 respectively); the fixed-row Rust flower-box pass was
-removed. Result page: `reports/anchors-2026-12-03`.
+removed. Interhouse trees, per-house accent/eye/hat variants, moving
+window-clipped occupants, and road/actor collision landed in the same pass.
+Result page: `reports/anchors-2026-12-03`.
 
-Still open: interhouse trees and house/horizon draw ordering; ground scatter
-remains generative; blink is disabled for exact actor captures; normal Rust
-uses its own cloud/tree generation unless `--parity` loads the Python fixtures.
+Still open: house/horizon draw ordering, exact occupant patrol/blink timing;
+ground scatter remains generative; blink is disabled for exact actor captures;
+normal Rust uses its own cloud/tree generation unless `--parity` loads the
+Python fixtures. `cargo test` is 59 green.

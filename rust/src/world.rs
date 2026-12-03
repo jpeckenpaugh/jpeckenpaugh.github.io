@@ -12,12 +12,32 @@ use crate::canvas::{Canvas, BORDER, BRIGHT_GREEN, DIM, RED, WHITE, YELLOW};
 use crate::data::Data;
 use crate::depth;
 use crate::frame::FrameContext;
+use crate::ground;
 
 pub const SCREEN_W: i32 = 100;
 pub const SCREEN_H: i32 = 30;
 pub const WORLD_W: i32 = 1100;
 pub const STARTING_CAMERA_X: i32 = (WORLD_W - SCREEN_W) / 2;
 pub const DOOR_X: i32 = 515;
+
+/// Keep the player on the road, matching `travel_v01.clamp_camera_to_road`.
+/// Crossroad rows open the full width; otherwise the player can only move
+/// within the road corridor at their feet line, so houses/trees off the road
+/// are not walk-through props.
+pub fn clamp_player_x(x: i32, row: i32) -> i32 {
+    let ground_top = depth::sky_rows(row);
+    let feet = SCREEN_H - 7;
+    let distance = (feet - ground_top).max(0);
+    let world_row = depth::window_start(row) + distance;
+    if ground::crossroad_row_phase(world_row).is_some() {
+        return x.clamp(0, WORLD_W - 2);
+    }
+    let width = ground::road_width_for_horizon_distance(distance);
+    let center = (WORLD_W - 1) / 2;
+    let start = (center - width / 2).max(0);
+    let end = (start + width - 1).min(WORLD_W - 1);
+    x.clamp(start, end)
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Player {
@@ -684,6 +704,17 @@ mod tests {
             price,
             desc: String::new(),
         }
+    }
+
+    #[test]
+    fn player_x_is_clamped_to_the_road_and_opens_at_crossroads() {
+        let row15 = clamp_player_x(0, 15);
+        assert!(row15 > 0, "off-road left is blocked on Main Street");
+        assert!(clamp_player_x(WORLD_W - 1, 15) < WORLD_W - 1);
+        // Row 40's feet line lands on the crossroad band, so the full width is
+        // walkable there, matching travel_v01.
+        assert_eq!(clamp_player_x(0, 40), 0);
+        assert_eq!(clamp_player_x(WORLD_W - 1, 40), WORLD_W - 2);
     }
 
     #[test]

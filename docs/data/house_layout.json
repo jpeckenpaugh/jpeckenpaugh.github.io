@@ -1,0 +1,1811 @@
+{
+  "source": "cottage_v04.build_crossroad_house_sprites",
+  "variants": {
+    "1": {
+      "mushroom": {
+        "accent_bright": [
+          250,
+          95,
+          192
+        ],
+        "accent_base": [
+          210,
+          46,
+          149
+        ],
+        "eye_bright": [
+          95,
+          196,
+          250
+        ],
+        "eye_base": [
+          44,
+          146,
+          204
+        ],
+        "hat_band": "\u257c\u256a\u257e"
+      },
+      "fairy": {
+        "accent_bright": [
+          95,
+          146,
+          250
+        ],
+        "accent_base": [
+          46,
+          100,
+          209
+        ],
+        "eye_bright": [
+          245,
+          186,
+          92
+        ],
+        "eye_base": [
+          201,
+          143,
+          44
+        ]
+      }
+    },
+    "2": {
+      "mushroom": {
+        "accent_bright": [
+          242,
+          250,
+          95
+        ],
+        "accent_base": [
+          201,
+          209,
+          46
+        ],
+        "eye_bright": [
+          128,
+          240,
+          88
+        ],
+        "eye_base": [
+          83,
+          191,
+          40
+        ],
+        "hat_band": "\u254c\u254c\u254c"
+      },
+      "fairy": {
+        "accent_bright": [
+          95,
+          250,
+          151
+        ],
+        "accent_base": [
+          46,
+          209,
+          105
+        ],
+        "eye_bright": [
+          250,
+          132,
+          95
+        ],
+        "eye_base": [
+          214,
+          82,
+          40
+        ]
+      }
+    },
+    "3": {
+      "mushroom": {
+        "accent_bright": [
+          156,
+          110,
+          250
+        ],
+        "accent_base": [
+          108,
+          62,
+          208
+        ],
+        "eye_bright": [
+          247,
+          95,
+          250
+        ],
+        "eye_base": [
+          206,
+          46,
+          209
+        ],
+        "hat_band": "\u2508\u2508\u2508"
+      },
+      "fairy": {
+        "accent_bright": [
+          250,
+          95,
+          192
+        ],
+        "accent_base": [
+          210,
+          46,
+          149
+        ],
+        "eye_bright": [
+          95,
+          196,
+          250
+        ],
+        "eye_base": [
+          44,
+          146,
+          204
+        ]
+      }
+    },
+    "4": {
+      "mushroom": {
+        "accent_bright": [
+          95,
+          238,
+          228
+        ],
+        "accent_base": [
+          44,
+          187,
+          176
+        ],
+        "eye_bright": [
+          250,
+          208,
+          95
+        ],
+        "eye_base": [
+          206,
+          152,
+          32
+        ],
+        "hat_band": "\u257c\u256a\u257e"
+      },
+      "fairy": {
+        "accent_bright": [
+          242,
+          250,
+          95
+        ],
+        "accent_base": [
+          201,
+          209,
+          46
+        ],
+        "eye_bright": [
+          128,
+          240,
+          88
+        ],
+        "eye_base": [
+          83,
+          191,
+          40
+        ]
+      }
+    },
+    "5": {
+      "mushroom": {
+        "accent_bright": [
+          245,
+          186,
+          92
+        ],
+        "accent_base": [
+          201,
+          143,
+          44
+        ],
+        "eye_bright": [
+          118,
+          118,
+          250
+        ],
+        "eye_base": [
+          68,
+          68,
+          210
+        ],
+        "hat_band": "\u259a\u259e\u259a"
+      },
+      "fairy": {
+        "accent_bright": [
+          156,
+          110,
+          250
+        ],
+        "accent_base": [
+          108,
+          62,
+          208
+        ],
+        "eye_bright": [
+          247,
+          95,
+          250
+        ],
+        "eye_base": [
+          206,
+          46,
+          209
+        ]
+      }
+    },
+    "6": {
+      "mushroom": {
+        "accent_bright": [
+          250,
+          132,
+          95
+        ],
+        "accent_base": [
+          214,
+          82,
+          40
+        ],
+        "eye_bright": [
+          95,
+          242,
+          190
+        ],
+        "eye_base": [
+          45,
+          190,
+          144
+        ],
+        "hat_band": "\u2576\u25c6\u2574"
+      },
+      "fairy": {
+        "accent_bright": [
+          95,
+          238,
+          228
+        ],
+        "accent_base": [
+          44,
+          187,
+          176
+        ],
+        "eye_bright": [
+          250,
+          208,
+          95
+        ],
+        "eye_base": [
+          206,
+          152,
+          32
+        ]
+      }
+    },
+    "7": {
+      "mushroom": {
+        "accent_bright": [
+          95,
+          196,
+          250
+        ],
+        "accent_base": [
+          44,
+          146,
+          204
+        ],
+        "eye_bright": [
+          250,
+          110,
+          148
+        ],
+        "eye_base": [
+          209,
+          58,
+          106
+        ],
+        "hat_band": "\u2593\u2593\u2593"
+      },
+      "fairy": {
+        "accent_bright": [
+          245,
+          186,
+          92
+        ],
+        "accent_base": [
+          201,
+          143,
+          44
+        ],
+        "eye_bright": [
+          118,
+          118,
+          250
+        ],
+        "eye_base": [
+          68,
+          68,
+          210
+        ]
+      }
+    },
+    "8": {
+      "mushroom": {
+        "accent_bright": [
+          128,
+          240,
+          88
+        ],
+        "accent_base": [
+          83,
+          191,
+          40
+        ],
+        "eye_bright": [
+          250,
+          95,
+          95
+        ],
+        "eye_base": [
+          209,
+          46,
+          46
+        ],
+        "hat_band": "\u254d\u254d\u254d"
+      },
+      "fairy": {
+        "accent_bright": [
+          250,
+          132,
+          95
+        ],
+        "accent_base": [
+          214,
+          82,
+          40
+        ],
+        "eye_bright": [
+          95,
+          242,
+          190
+        ],
+        "eye_base": [
+          45,
+          190,
+          144
+        ]
+      }
+    },
+    "9": {
+      "mushroom": {
+        "accent_bright": [
+          247,
+          95,
+          250
+        ],
+        "accent_base": [
+          206,
+          46,
+          209
+        ],
+        "eye_bright": [
+          95,
+          228,
+          250
+        ],
+        "eye_base": [
+          42,
+          178,
+          201
+        ],
+        "hat_band": "\u259e\u25a8\u259a"
+      },
+      "fairy": {
+        "accent_bright": [
+          95,
+          196,
+          250
+        ],
+        "accent_base": [
+          44,
+          146,
+          204
+        ],
+        "eye_bright": [
+          250,
+          110,
+          148
+        ],
+        "eye_base": [
+          209,
+          58,
+          106
+        ]
+      }
+    },
+    "10": {
+      "mushroom": {
+        "accent_bright": [
+          250,
+          208,
+          95
+        ],
+        "accent_base": [
+          206,
+          152,
+          32
+        ],
+        "eye_bright": [
+          186,
+          242,
+          95
+        ],
+        "eye_base": [
+          141,
+          194,
+          44
+        ],
+        "hat_band": "\u254d\u254d\u254d"
+      },
+      "fairy": {
+        "accent_bright": [
+          128,
+          240,
+          88
+        ],
+        "accent_base": [
+          83,
+          191,
+          40
+        ],
+        "eye_bright": [
+          250,
+          95,
+          95
+        ],
+        "eye_base": [
+          209,
+          46,
+          46
+        ]
+      }
+    },
+    "11": {
+      "mushroom": {
+        "accent_bright": [
+          118,
+          118,
+          250
+        ],
+        "accent_base": [
+          68,
+          68,
+          210
+        ],
+        "eye_bright": [
+          198,
+          108,
+          250
+        ],
+        "eye_base": [
+          149,
+          58,
+          206
+        ],
+        "hat_band": "\u25c7\u25c6\u25c7"
+      },
+      "fairy": {
+        "accent_bright": [
+          247,
+          95,
+          250
+        ],
+        "accent_base": [
+          206,
+          46,
+          209
+        ],
+        "eye_bright": [
+          95,
+          228,
+          250
+        ],
+        "eye_base": [
+          42,
+          178,
+          201
+        ]
+      }
+    },
+    "12": {
+      "mushroom": {
+        "accent_bright": [
+          95,
+          242,
+          190
+        ],
+        "accent_base": [
+          45,
+          190,
+          144
+        ],
+        "eye_bright": [
+          250,
+          170,
+          95
+        ],
+        "eye_base": [
+          214,
+          116,
+          36
+        ],
+        "hat_band": "\u25ab\u25a8\u25ab"
+      },
+      "fairy": {
+        "accent_bright": [
+          250,
+          208,
+          95
+        ],
+        "accent_base": [
+          206,
+          152,
+          32
+        ],
+        "eye_bright": [
+          186,
+          242,
+          95
+        ],
+        "eye_base": [
+          141,
+          194,
+          44
+        ]
+      }
+    },
+    "13": {
+      "mushroom": {
+        "accent_bright": [
+          250,
+          110,
+          148
+        ],
+        "accent_base": [
+          209,
+          58,
+          106
+        ],
+        "eye_bright": [
+          95,
+          146,
+          250
+        ],
+        "eye_base": [
+          46,
+          100,
+          209
+        ],
+        "hat_band": "\u2508\u2508\u2508"
+      },
+      "fairy": {
+        "accent_bright": [
+          118,
+          118,
+          250
+        ],
+        "accent_base": [
+          68,
+          68,
+          210
+        ],
+        "eye_bright": [
+          198,
+          108,
+          250
+        ],
+        "eye_base": [
+          149,
+          58,
+          206
+        ]
+      }
+    },
+    "14": {
+      "mushroom": {
+        "accent_bright": [
+          250,
+          95,
+          95
+        ],
+        "accent_base": [
+          209,
+          46,
+          46
+        ],
+        "eye_bright": [
+          95,
+          250,
+          151
+        ],
+        "eye_base": [
+          46,
+          209,
+          105
+        ],
+        "hat_band": "\u257c\u256a\u257e"
+      },
+      "fairy": {
+        "accent_bright": [
+          95,
+          242,
+          190
+        ],
+        "accent_base": [
+          45,
+          190,
+          144
+        ],
+        "eye_bright": [
+          250,
+          170,
+          95
+        ],
+        "eye_base": [
+          214,
+          116,
+          36
+        ]
+      }
+    },
+    "15": {
+      "mushroom": {
+        "accent_bright": [
+          95,
+          228,
+          250
+        ],
+        "accent_base": [
+          42,
+          178,
+          201
+        ],
+        "eye_bright": [
+          250,
+          95,
+          192
+        ],
+        "eye_base": [
+          210,
+          46,
+          149
+        ],
+        "hat_band": "\u257a\u25c7\u2578"
+      },
+      "fairy": {
+        "accent_bright": [
+          250,
+          110,
+          148
+        ],
+        "accent_base": [
+          209,
+          58,
+          106
+        ],
+        "eye_bright": [
+          95,
+          146,
+          250
+        ],
+        "eye_base": [
+          46,
+          100,
+          209
+        ]
+      }
+    },
+    "16": {
+      "mushroom": {
+        "accent_bright": [
+          186,
+          242,
+          95
+        ],
+        "accent_base": [
+          141,
+          194,
+          44
+        ],
+        "eye_bright": [
+          242,
+          250,
+          95
+        ],
+        "eye_base": [
+          201,
+          209,
+          46
+        ],
+        "hat_band": "\u2509\u2509\u2509"
+      },
+      "fairy": {
+        "accent_bright": [
+          250,
+          95,
+          95
+        ],
+        "accent_base": [
+          209,
+          46,
+          46
+        ],
+        "eye_bright": [
+          95,
+          250,
+          151
+        ],
+        "eye_base": [
+          46,
+          209,
+          105
+        ]
+      }
+    },
+    "17": {
+      "mushroom": {
+        "accent_bright": [
+          198,
+          108,
+          250
+        ],
+        "accent_base": [
+          149,
+          58,
+          206
+        ],
+        "eye_bright": [
+          156,
+          110,
+          250
+        ],
+        "eye_base": [
+          108,
+          62,
+          208
+        ],
+        "hat_band": "\u25c3\u25ca\u25b9"
+      },
+      "fairy": {
+        "accent_bright": [
+          95,
+          228,
+          250
+        ],
+        "accent_base": [
+          42,
+          178,
+          201
+        ],
+        "eye_bright": [
+          250,
+          95,
+          192
+        ],
+        "eye_base": [
+          210,
+          46,
+          149
+        ]
+      }
+    },
+    "18": {
+      "mushroom": {
+        "accent_bright": [
+          250,
+          170,
+          95
+        ],
+        "accent_base": [
+          214,
+          116,
+          36
+        ],
+        "eye_bright": [
+          95,
+          238,
+          228
+        ],
+        "eye_base": [
+          44,
+          187,
+          176
+        ],
+        "hat_band": "\u25c7\u25c6\u25c7"
+      },
+      "fairy": {
+        "accent_bright": [
+          186,
+          242,
+          95
+        ],
+        "accent_base": [
+          141,
+          194,
+          44
+        ],
+        "eye_bright": [
+          242,
+          250,
+          95
+        ],
+        "eye_base": [
+          201,
+          209,
+          46
+        ]
+      }
+    },
+    "19": {
+      "mushroom": {
+        "accent_bright": [
+          95,
+          146,
+          250
+        ],
+        "accent_base": [
+          46,
+          100,
+          209
+        ],
+        "eye_bright": [
+          245,
+          186,
+          92
+        ],
+        "eye_base": [
+          201,
+          143,
+          44
+        ],
+        "hat_band": "\u257c\u256a\u257e"
+      },
+      "fairy": {
+        "accent_bright": [
+          198,
+          108,
+          250
+        ],
+        "accent_base": [
+          149,
+          58,
+          206
+        ],
+        "eye_bright": [
+          156,
+          110,
+          250
+        ],
+        "eye_base": [
+          108,
+          62,
+          208
+        ]
+      }
+    },
+    "20": {
+      "mushroom": {
+        "accent_bright": [
+          95,
+          250,
+          151
+        ],
+        "accent_base": [
+          46,
+          209,
+          105
+        ],
+        "eye_bright": [
+          250,
+          132,
+          95
+        ],
+        "eye_base": [
+          214,
+          82,
+          40
+        ],
+        "hat_band": "\u2593\u2593\u2593"
+      },
+      "fairy": {
+        "accent_bright": [
+          250,
+          170,
+          95
+        ],
+        "accent_base": [
+          214,
+          116,
+          36
+        ],
+        "eye_bright": [
+          95,
+          238,
+          228
+        ],
+        "eye_base": [
+          44,
+          187,
+          176
+        ]
+      }
+    }
+  },
+  "interhouse_trees": [
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -421,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -375,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -330,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -284,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -236,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -191,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -145,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -98,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 27,
+      "road_anchor": "start",
+      "road_offset": -54,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 41,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 87,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 134,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 179,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 224,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 272,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 316,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 362,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 27,
+      "road_anchor": "end",
+      "road_offset": 409,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -422,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -374,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -329,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -282,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -236,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -191,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -145,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -98,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "start",
+      "road_offset": -53,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 41,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 87,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 134,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 178,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 225,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 272,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 318,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 362,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 57,
+      "road_anchor": "end",
+      "road_offset": 409,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -421,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -375,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -329,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -283,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -237,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -192,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -146,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -98,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "start",
+      "road_offset": -53,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 40,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 88,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 133,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 180,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 226,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 270,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 316,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 363,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 87,
+      "road_anchor": "end",
+      "road_offset": 410,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -422,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -374,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -329,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -284,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -237,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -192,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -145,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -99,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 117,
+      "road_anchor": "start",
+      "road_offset": -54,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 41,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 86,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 133,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 180,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 225,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 272,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 316,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 363,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 117,
+      "road_anchor": "end",
+      "road_offset": 409,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -422,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -374,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -329,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -283,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -238,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -192,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -145,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -99,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "start",
+      "road_offset": -54,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 40,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 87,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 132,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 180,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 225,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 270,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 317,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 364,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 147,
+      "road_anchor": "end",
+      "road_offset": 410,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -422,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -375,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -330,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -282,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -238,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -190,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -146,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -98,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "start",
+      "road_offset": -52,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 42,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 87,
+      "width": 12,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 132,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 180,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 224,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_2",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 272,
+      "width": 10,
+      "height": 8
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 316,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large_3",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 362,
+      "width": 14,
+      "height": 9
+    },
+    {
+      "object_id": "tree_large",
+      "horizon_depth": 177,
+      "road_anchor": "end",
+      "road_offset": 409,
+      "width": 12,
+      "height": 8
+    }
+  ]
+}

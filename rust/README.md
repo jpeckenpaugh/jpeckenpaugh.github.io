@@ -59,7 +59,7 @@ The scene is composed from independent machines rather than one draw function:
 | `sky.rs` | 1100-column cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
 | `ground.rs` | Ground scatter + road that widens with distance; crossroads every 30 rows |
 | `horizon.rs` | Centered `house_02`, flanking trees, border treeline; backside/foreground split |
-| `houses.rs` | Six avenue bands of `house_02` facades, depth-projected, with occupants/labels |
+| `houses.rs` | Six avenue bands of depth-projected facades, interhouse trees, moving occupants/labels |
 | `actors/mushroom.rs` | Crosses Ave A at row 35; pebble → frown → burrow → hidden → emerge |
 | `actors/fairy.rs` | Crosses Ave A at row 31; five-frame flap and pebble flee |
 | `hud.rs` | Objective, real pebbles/throw/time block, prompt, stats band |
@@ -93,6 +93,7 @@ avatar facing sets and mushroom variants also come from legacy. New files:
 - `docs/data/overworld.json` — trigger list with both axes.
 - `docs/data/cloud_layout.json` — Python-generated cloud layout for parity captures.
 - `docs/data/horizon_layout.json` — Python-generated horizon layout for parity captures.
+- `docs/data/house_layout.json` — per-house palettes/hat bands and interhouse trees.
 
 ## Capture
 
@@ -118,12 +119,12 @@ See `scripts/CAPTURE.md` and the result pages in
 cd rust && cargo test
 ```
 
-57 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
+59 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
 field sizing, layer masks, avatar facings/frames, palette keys, sprite
-transparency, mushroom variants, 2D trigger gating, house bands/depths and
-window openings, actor state machines, throw cooldown/direction/reactions, HUD
-objective, combat, items, shop, stat points, recruitment, fusion, and
-save-shaped state.
+transparency, mushroom variants, 2D trigger gating, house bands/depths, window
+openings and road collision, actor state machines and actor collision, throw
+cooldown/direction/reactions, HUD objective, combat, items, shop, stat points,
+recruitment, fusion, and save-shaped state.
 
 ## Deliberate simplifications
 
@@ -131,11 +132,11 @@ save-shaped state.
   but sprites are not re-scaled per depth like a full 3D projection.
 - Pebble throwing is implemented, but there are no collectible pebble pickups
   yet; the player starts with 6.
-- Interhouse trees between avenue facades are not ported yet; Python sorts
-  houses and horizon sprites together, while Rust draws houses after the
+- Occupant patrol is a deterministic continuous approximation; Python's stepped
+  random pose update and occupant blink phase are not ported yet.
+- Python sorts houses and horizon sprites together; Rust draws houses after the
   horizon foreground for now.
 - Window occupants are center-cropped into the window openings rather than
-  redrawn at larger scale; per-house hat-band recolouring is skipped (the
-  ambient Ave A mushroom does use its `╺◇╸` band).
+  redrawn at larger scale.
 - Battle Mushy uses the base art (same sprite family as the street variants).
 - One questline, one avenue, one shop, one temple.

@@ -85,7 +85,9 @@ Reference captures and results: `reports/terrain-2026-12-02/index.html`.
 ### Horizon layer
 
 `horizon` = centered player house + flanking trees + the left/right border
-treeline. Export its generative layout once, then capture with the layer mask:
+treeline. Export its generative layout once, then capture with the layer mask.
+Rust scenarios also include `collision` (travel to row 35, then left into the
+#10 house) for the road/actor collision stop.
 
 ```bash
 python3.14 scripts/export_horizon_layout.py
@@ -145,6 +147,7 @@ The `houses` layer is independently capturable. Avenue facades project through
 for depth 35, and row 3 for depth 45.
 
 ```bash
+python3.14 scripts/export_house_layout.py
 uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \
   --scenario terrain25 --layers houses --freeze --parity --out /tmp/anchors/rust-25
 ```
