@@ -8,6 +8,7 @@ pub mod fairy;
 pub mod mushroom;
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 use crate::canvas::Canvas;
 use crate::data::Data;
@@ -22,16 +23,39 @@ struct WorldActors {
     fairy: Fairy,
     last_time: f32,
     started: bool,
+    frozen: bool,
 }
 
 thread_local! {
     static ACTORS: RefCell<WorldActors> = RefCell::new(WorldActors {
-        mushroom: Mushroom::new(84.0),
-        // Start east of #11 so the fairy is visible at Ave A's right edge.
-        fairy: Fairy::new(170.0),
+        // Initial positions mirror travel_v01: #9 Ave A and #12 Ave A.
+        mushroom: Mushroom::new(466.0),
+        fairy: Fairy::new(627.0),
         last_time: 0.0,
         started: false,
+        frozen: false,
     });
+}
+
+/// House 14/16 accent and eye colours used by the ambient actors.
+pub(crate) fn ambient_colors(data: &Data) -> HashMap<char, (u8, u8, u8)> {
+    let mut colors = data.colors.clone();
+    colors.insert('G', (250, 95, 95));
+    colors.insert('g', (209, 46, 46));
+    colors.insert('B', (95, 250, 151));
+    colors.insert('b', (46, 209, 105));
+    colors
+}
+
+pub(crate) fn no_blink() -> bool {
+    matches!(
+        std::env::var("LOKARTA_NO_BLINK")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str(),
+        "1" | "true" | "yes" | "on"
+    )
 }
 
 /// A pebble landed here: startle the mushroom into its burrow chain and send
@@ -49,16 +73,34 @@ pub fn startle_at(world_x: f32, row: i32) {
 pub fn draw(canvas: &mut Canvas, data: &Data, player: &Player, ctx: &FrameContext) {
     ACTORS.with(|slot| {
         let mut actors = slot.borrow_mut();
-        let dt = if actors.started {
+        if !actors.started {
+            let warmup = std::env::var("LOKARTA_ACTOR_WARMUP")
+                .ok()
+                .and_then(|raw| raw.trim().parse::<f32>().ok())
+                .unwrap_or(0.0);
+            if warmup > 0.0 {
+                let steps = (warmup / 0.05).round().max(0.0) as usize;
+                for _ in 0..steps {
+                    actors.mushroom.update(0.05, player.x, player.row);
+                    actors.fairy.update(0.05);
+                }
+                actors.frozen = true;
+            }
+            actors.started = true;
+        }
+        let dt = if actors.frozen {
+            0.0
+        } else if actors.started {
             (ctx.time - actors.last_time).clamp(0.0, 0.1)
         } else {
-            actors.started = true;
             0.0
         };
         actors.last_time = ctx.time;
-        actors.mushroom.update(dt, player.x, player.row);
-        actors.fairy.update(dt);
-        actors.mushroom.draw(canvas, data, player.row, ctx);
-        actors.fairy.draw(canvas, data, player.row, ctx);
+        if !actors.frozen {
+            actors.mushroom.update(dt, player.x, player.row);
+            actors.fairy.update(dt);
+        }
+        actors.mushroom.draw(canvas, data, ctx);
+        actors.fairy.draw(canvas, data, ctx);
     });
 }

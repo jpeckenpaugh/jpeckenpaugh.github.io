@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actor layer — Python vs Rust</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: #0a0b0c; color: #d8d2c4;
+    font: 14px/1.55 "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; color: #e8c86a; }
+  p { margin: 6px 0; color: #b9b3a6; max-width: 1250px; }
+  .wrap { max-width: 1500px; margin: 0 auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+  figure { margin: 0; border: 1px solid #2a2f36; border-radius: 8px; padding: 10px; background: #101216; }
+  figure img { width: 100%; display: block; border-radius: 5px; background: #050607; }
+  figcaption { margin-top: 8px; font-size: 12px; color: #9aa3ad; }
+  table { border-collapse: collapse; width: 100%; max-width: 1000px; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #23272e; }
+  th { color: #8d96a0; }
+  .ok { color: #78c878; font-weight: 600; }
+  .open { color: #e8c86a; font-weight: 600; }
+  code { color: #c9c2b2; }
+  ul { max-width: 1150px; color: #b9b3a6; }
+  li { margin: 4px 0; }
+  @media (max-width: 1000px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Actor layer — Python vs Rust</h1>
+  <p>Player + the one ambient mushroom and one ambient fairy on Avenue A.
+  Captures use <code>LOKARTA_FREEZE=1</code>, <code>LOKARTA_NO_BLINK=1</code>, and
+  <code>LOKARTA_ACTOR_WARMUP=12</code> so both builds render the same actor
+  positions and frames. Ground scatter and the avenue-house layer are excluded
+  from the exact comparisons.</p>
+
+  <h2>Player only — row 15</h2>
+  <div class="pair">
+    <figure><img src="py-player-15-1.png" alt="Python player"><figcaption>Python — front idle, feet at row 23</figcaption></figure>
+    <figure><img src="rust-player-15/terrain-1.png" alt="Rust player"><figcaption>Rust — same sprite, palette, and anchor</figcaption></figure>
+  </div>
+
+  <h2>Player + mushroom + fairy — Avenue A (row 35)</h2>
+  <div class="pair">
+    <figure><img src="py-actors-35-1.png" alt="Python actors"><figcaption>Python — mushroom #9, fairy #12, player centered</figcaption></figure>
+    <figure><img src="rust-actors-35/terrain35-1.png" alt="Rust actors"><figcaption>Rust — same positions, frames, and colours</figcaption></figure>
+  </div>
+
+  <h2>Scene context — row 15</h2>
+  <div class="pair">
+    <figure><img src="py-scene-15-1.png" alt="Python scene row 15"><figcaption>Python — terrain + horizon + player</figcaption></figure>
+    <figure><img src="rust-scene-15/terrain-1.png" alt="Rust scene row 15"><figcaption>Rust — same layers; ground scatter differs</figcaption></figure>
+  </div>
+
+  <h2>Scene context — row 35</h2>
+  <div class="pair">
+    <figure><img src="py-scene-35-1.png" alt="Python scene row 35"><figcaption>Python — terrain + horizon + actors</figcaption></figure>
+    <figure><img src="rust-scene-35/terrain35-1.png" alt="Rust scene row 35"><figcaption>Rust — same layers; ground scatter differs</figcaption></figure>
+  </div>
+
+  <h2>Actor-only parity</h2>
+  <p>Exact glyph comparison after stripping all other layers.</p>
+  <table>
+    <tr><th>Capture</th><th>Span mismatches</th><th>Cell overlap</th><th>Exact glyphs</th></tr>
+    <tr><td>Player, row 15</td><td class="ok">0 rows</td><td class="ok">58 / 58</td><td class="ok">58 / 58 (100%)</td></tr>
+    <tr><td>Player + mushroom + fairy, row 35</td><td class="ok">0 rows</td><td class="ok">118 / 118</td><td class="ok">118 / 118 (100%)</td></tr>
+  </table>
+
+  <h2>What changed</h2>
+  <ul>
+    <li><strong>Player palette bug:</strong> the <code>random</code> metadata key was
+      colliding with the <code>r</code> colour key and overwriting red with the
+      fallback grey. The diamond/blood accent now matches Python.</li>
+    <li><strong>Ambient mushroom:</strong> now starts at world x 466, row 35 (house #9),
+      crosses the avenue at 4 cells/s with edge wrapping, uses house #14's red accent,
+      green eyes, and <code>╺◇╸</code> hat band, and is depth-projected against the
+      ground window.</li>
+    <li><strong>Ambient fairy:</strong> now starts at world x 627, row 31 (house #12),
+      crosses left at 8 cells/s, uses the five-frame flap, house #16's palette, and
+      the same depth projection. The old bob was removed.</li>
+    <li><strong>Player anchor:</strong> verified against <code>build_avatar_placement</code>:
+      centre x, feet row 23, legacy facing sprite.</li>
+    <li><strong>Deterministic capture:</strong> <code>--actor-warmup 12</code> advances
+      the actors to a fixed simulated time and freezes them; <code>--no-blink</code>
+      pins eyes open for an exact frame comparison.</li>
+    <li><strong>Layer split:</strong> <code>player</code>, <code>ambient</code>, and
+      <code>npc</code> are separate masks. <code>actors</code> remains an alias
+      for player + ambient + npc.</li>
+  </ul>
+
+  <h2>Still open</h2>
+  <ul>
+    <li><strong>Avenue facades:</strong> #10/#11 still use a flat foreground baseline.
+      In the full frame their window occupants can show through the focal house in
+      Python but not in Rust; that belongs to the houses layer.</li>
+    <li><strong>Ground scatter:</strong> generative MT19937 vs hash scatter; spans match,
+      characters do not.</li>
+    <li><strong>Blink:</strong> the reference blinks; parity captures disable it to keep
+      the comparison deterministic. The next pass can port the blink state machine if
+      frame-exact animation is needed.</li>
+  </ul>
+
+  <h2>Reproduce</h2>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_tui.py
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py
+  --out reports/actors-2026-12-02/py-actors-35 --shots 4.9 --cols 100 --rows 30
+  --layers player,ambient --freeze --no-blink --actor-warmup 12
+  --keys "2.6:down,2.68:down,..."</code></p>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_rust.py
+  --scenario terrain35 --layers player,ambient --freeze --parity --no-blink
+  --actor-warmup 12 --out reports/actors-2026-12-02/rust-actors-35</code></p>
+  <p><code>python3.14 scripts/actor_diff.py
+  --python reports/actors-2026-12-02/py-actors-35-1.txt
+  --rust reports/actors-2026-12-02/rust-actors-35/terrain35-1.txt</code></p>
+</div>
+</body>
+</html>

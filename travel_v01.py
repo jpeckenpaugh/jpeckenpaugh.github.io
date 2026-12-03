@@ -92,14 +92,39 @@ DARK_GOLD_PEBBLE_COLORS = [
 
 # Capture/debug layer mask. The game always draws "all"; the capture tooling can
 # ask for a subset to isolate one part of the scene.
-LAYER_ORDER = ("sky", "ground", "road", "horizon", "houses", "decor", "actors", "battle", "hud")
+LAYER_ORDER = (
+    "sky",
+    "ground",
+    "road",
+    "horizon",
+    "houses",
+    "decor",
+    "player",
+    "ambient",
+    "crows",
+    "throw",
+    "battle",
+    "hud",
+)
 LAYER_ALIASES = {
     "terrain": ("sky", "ground", "road"),
     "horizon": ("horizon",),
     "houses": ("houses",),
     "props": ("horizon", "houses", "decor"),
-    "world": ("sky", "ground", "road", "horizon", "houses", "decor", "actors"),
+    "actors": ("player", "ambient", "crows", "throw"),
+    "world": (
+        "sky",
+        "ground",
+        "road",
+        "horizon",
+        "houses",
+        "decor",
+        "player",
+        "ambient",
+        "crows",
+    ),
 }
+DRAWABLE_LAYERS = {"horizon", "houses", "player", "ambient", "crows", "throw"}
 
 
 def resolve_layers(layers: object = None) -> set[str]:
@@ -2717,6 +2742,7 @@ def render(
     layers: object = None,
 ) -> str:
     active_layers = resolve_layers(layers)
+    no_blink = os.environ.get("LOKARTA_NO_BLINK", "").strip().lower() in {"1", "true", "yes", "on"}
     canvas = [[" " for _ in range(world.SCREEN_W)] for _ in range(world.SCREEN_H)]
     battle_uses_scene_actors = isinstance(story_battle, dict) and bool(story_battle) and str(story_battle.get("kind", "")) == "mushy_crow"
     battle_mushroom_house = str(story_battle.get("scene_mushroom_house", HOUSE_10_VIAL_LABEL)) if isinstance(story_battle, dict) else HOUSE_10_VIAL_LABEL
@@ -2835,7 +2861,7 @@ def render(
                 "label_x": (x0 + max(0, (width - len(label)) // 2) - 1) if label else x0,
             })
 
-        for crow_index, crow in enumerate(crow_states if "actors" in active_layers else []):
+        for crow_index, crow in enumerate(crow_states if "crows" in active_layers else []):
             if battle_uses_scene_actors and crow_index == battle_crow_index:
                 continue
             if str(crow.get("mode", "resting")) != "resting":
@@ -2885,7 +2911,7 @@ def render(
                     if 0 <= x < world.SCREEN_W and cell != " ":
                         canvas[y][x] = cell
 
-    if {"horizon", "houses", "actors"} & active_layers:
+    if DRAWABLE_LAYERS & active_layers:
         draw_world_scene_sprites(draw_backside=True)
         # Once objects pass the horizon, projected screen Y compresses and can invert
         # their relative near/far order. Use true world depth for the backside pass.
@@ -2939,13 +2965,15 @@ def render(
                     if 0 <= screen_x < world.SCREEN_W:
                         canvas[y][screen_x] = cell
 
-    if {"horizon", "houses", "actors"} & active_layers:
+    if DRAWABLE_LAYERS & active_layers:
         draw_world_scene_sprites(draw_backside=False)
 
-    avatar_display_rows = apply_blink_to_rows(avatar_rows, avatar_blink)
+    avatar_display_rows = avatar_rows if no_blink else apply_blink_to_rows(avatar_rows, avatar_blink)
     avatar = build_avatar_placement(avatar_display_rows)
     walker_draw_rows = walking_mushroom_rows(walking_mushroom, walking_mushroom_frames)
-    if bool(walking_mushroom.get("frowning", False)):
+    if no_blink:
+        pass
+    elif bool(walking_mushroom.get("frowning", False)):
         walker_draw_rows = apply_forced_double_blink_rows(
             walker_draw_rows,
             WALKING_MUSHROOM_FROWN_SECONDS,
@@ -2971,7 +2999,7 @@ def render(
         )
     else:
         walker_draw_rows = apply_blink_to_rows(walker_draw_rows, walking_mushroom_blink)
-    if "actors" in active_layers and isinstance(walker_draw_rows, list) and walker_draw_rows:
+    if "ambient" in active_layers and isinstance(walker_draw_rows, list) and walker_draw_rows:
         ground_start = world.landscape_ground_window_start(landscape_position)
         walker_world_row = int(walking_mushroom.get("world_row", 0))
         walker_screen_y = int(ground_zone.y) + (walker_world_row - ground_start) - max(0, len(walker_draw_rows) - 1)
@@ -2990,7 +3018,9 @@ def render(
                 "z_bias": 12,
             })
     fairy_rows = walking_fairy_rows(walking_fairy, walking_fairy_frames)
-    if bool(walking_fairy.get("frowning", False)):
+    if no_blink:
+        pass
+    elif bool(walking_fairy.get("frowning", False)):
         fairy_rows = apply_forced_double_blink_rows(
             fairy_rows,
             WALKING_FAIRY_FROWN_SECONDS,
@@ -2998,7 +3028,7 @@ def render(
         )
     else:
         fairy_rows = apply_blink_to_rows(fairy_rows, walking_fairy_blink)
-    if "actors" in active_layers and isinstance(fairy_rows, list) and fairy_rows:
+    if "ambient" in active_layers and isinstance(fairy_rows, list) and fairy_rows:
         ground_start = world.landscape_ground_window_start(landscape_position)
         fairy_world_row = int(walking_fairy.get("world_row", 0))
         fairy_screen_y = int(ground_zone.y) + (fairy_world_row - ground_start) - max(0, len(fairy_rows) - 1)
@@ -3016,7 +3046,7 @@ def render(
                 "base_y": fairy_screen_y + max(0, len(fairy_rows) - 1),
                 "z_bias": 13,
             })
-    if "actors" in active_layers and not battle_uses_scene_actors:
+    if "player" in active_layers and not battle_uses_scene_actors:
         foreground_drawables.append({
             "x": int(avatar["x"]),
             "y": int(avatar["y"]),
@@ -3026,7 +3056,7 @@ def render(
         })
 
     foreground_drawables.sort(key=lambda item: (int(item.get("base_y", 0)), int(item.get("z_bias", 0)), int(item.get("y", 0)), int(item.get("x", 0))))
-    for drawable in (foreground_drawables if ({"horizon", "houses", "actors"} & active_layers) else []):
+    for drawable in (foreground_drawables if (DRAWABLE_LAYERS & active_layers) else []):
         rows = drawable.get("rows", [])
         if isinstance(rows, list) and drawable.get("house_sprite"):
             label = str(drawable.get("label", "")).strip()
@@ -3050,7 +3080,7 @@ def render(
                 int(drawable.get("label_y", 0)),
                 color="\x1b[38;2;245;245;245m",
             )
-    for crow_index, crow in enumerate(crow_states if "actors" in active_layers else []):
+    for crow_index, crow in enumerate(crow_states if "crows" in active_layers else []):
         if battle_uses_scene_actors and crow_index == battle_crow_index:
             continue
         if str(crow.get("mode", "")) in {"resting", "hidden"}:
@@ -3065,13 +3095,13 @@ def render(
             )
 
     ground_start = world.landscape_ground_window_start(landscape_position)
-    for projectile in (thrown_pebbles if "actors" in active_layers else []):
+    for projectile in (thrown_pebbles if "throw" in active_layers else []):
         screen_x = int(round(float(projectile.get("world_x", 0.0)))) - int(camera_x)
         world_row = int(round(float(projectile.get("world_row", 0.0))))
         screen_y = int(ground_zone.y) + (world_row - ground_start)
         if 0 <= screen_x < world.SCREEN_W and int(ground_zone.y) <= screen_y <= int(ground_zone.y1):
             canvas[screen_y][screen_x] = str(projectile.get("cell", "o"))
-    if "actors" in active_layers and avatar_facing == "back" and not battle_uses_scene_actors:
+    if "player" in active_layers and avatar_facing == "back" and not battle_uses_scene_actors:
         draw_sprite(canvas, avatar_display_rows, int(avatar["x"]), int(avatar["y"]))
     if "battle" in active_layers and isinstance(story_battle, dict) and story_battle:
         battle_mushy_rows = apply_blink_to_rows(house_occupants.get(battle_mushroom_house, []), house_blink_states.get(battle_mushroom_house))
@@ -3314,6 +3344,18 @@ def main(world_story_mode: bool = False) -> None:
         house_width = int(walking_fairy_house.get("width", 0))
         walking_fairy["world_x"] = float(max(0, house_x0 + max(0, (house_width // 2) - 2)))
         walking_fairy["world_row"] = max(0, int(walking_fairy_house.get("horizon_depth", 27)) + 4)
+
+    # Deterministic capture helper: advance the ambient actors to a fixed
+    # simulated time, then keep them there while the player travels/captures.
+    actor_warmup = float(os.environ.get("LOKARTA_ACTOR_WARMUP", "0") or 0.0)
+    actors_frozen = actor_warmup > 0.0
+    if actors_frozen:
+        warm_avatar = build_avatar_placement(avatar_rows)
+        warm_player_x = int(camera_x) + int(warm_avatar["x"]) + max(0, int(warm_avatar["width"]) // 2)
+        warm_player_row = world.landscape_ground_window_start(landscape_position) + avatar_feet_distance_from_horizon(avatar_rows, zones)
+        for _ in range(max(0, int(round(actor_warmup / 0.05)))):
+            walking_mushroom = update_walking_mushroom(walking_mushroom, 0.05, warm_player_x, warm_player_row)
+            walking_fairy = update_walking_fairy(walking_fairy, 0.05)
     crow_resting_rows = crow_frames.get("resting", [])
     crow_width = max((len(row) for row in crow_resting_rows), default=0)
     crow_states = spawn_intro_crows(
@@ -3405,8 +3447,9 @@ def main(world_story_mode: bool = False) -> None:
             player_world_x = int(camera_x) + int(build_avatar_placement(avatar_rows)["x"]) + max(0, int(build_avatar_placement(avatar_rows)["width"]) // 2)
             player_world_row = world.landscape_ground_window_start(landscape_position) + avatar_feet_distance_from_horizon(avatar_rows, zones)
             story_trigger = active_world_story_trigger(world_story_state, player_world_x, player_world_row) if world_story_mode and not world_story_battle else None
-            walking_mushroom = update_walking_mushroom(walking_mushroom, dt, player_world_x, player_world_row)
-            walking_fairy = update_walking_fairy(walking_fairy, dt)
+            if not actors_frozen:
+                walking_mushroom = update_walking_mushroom(walking_mushroom, dt, player_world_x, player_world_row)
+                walking_fairy = update_walking_fairy(walking_fairy, dt)
             for label, frames in house_fairy_frames.items():
                 state = house_fairy_flap_states.get(label, {"active": False, "sequence_index": 0, "accum": 0.0})
                 if state.get("active"):

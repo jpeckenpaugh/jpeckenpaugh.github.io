@@ -177,6 +177,13 @@ def main() -> int:
     ap.add_argument("--font", default="/System/Library/Fonts/Menlo.ttc")
     ap.add_argument("--layers", default=None, help="LOKARTA_LAYERS mask, e.g. terrain")
     ap.add_argument("--freeze", action="store_true", help="set LOKARTA_FREEZE=1")
+    ap.add_argument(
+        "--actor-warmup",
+        type=float,
+        default=None,
+        help="advance ambient actors to this many seconds, then freeze",
+    )
+    ap.add_argument("--no-blink", action="store_true", help="set LOKARTA_NO_BLINK=1")
     args = ap.parse_args()
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
@@ -196,6 +203,10 @@ def main() -> int:
             os.environ["LOKARTA_LAYERS"] = args.layers
         if args.freeze:
             os.environ["LOKARTA_FREEZE"] = "1"
+        if args.actor_warmup is not None:
+            os.environ["LOKARTA_ACTOR_WARMUP"] = str(args.actor_warmup)
+        if args.no_blink:
+            os.environ["LOKARTA_NO_BLINK"] = "1"
         os.execvp(args.python, [args.python, args.script])
 
     # Tell the child how big its terminal is (TIOCSWINSZ), else it may default

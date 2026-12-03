@@ -244,8 +244,15 @@ impl Data {
         let mut colors = HashMap::new();
         if let Some(map) = colors_json.as_object() {
             for (k, v) in map {
+                // Palette keys are single characters; skip metadata entries such
+                // as `random` so they cannot overwrite a glyph colour.
+                if k.chars().count() != 1 {
+                    continue;
+                }
+                let Some(h) = v.get("hex").and_then(|x| x.as_str()) else {
+                    continue;
+                };
                 let ch = k.chars().next().unwrap_or(' ');
-                let h = v.get("hex").and_then(|x| x.as_str()).unwrap_or("#c8c8c8");
                 colors.insert(ch, hex(h));
             }
         }
@@ -523,6 +530,13 @@ mod tests {
             avatar.pose("left", 0).art,
             "walk frame should differ from idle"
         );
+    }
+
+    #[test]
+    fn palette_has_the_avatar_accent_colors() {
+        let data = Data::load().expect("assets");
+        assert_eq!(data.colors.get(&'r'), Some(&(255, 56, 56)));
+        assert_eq!(data.colors.get(&'R'), Some(&(255, 116, 116)));
     }
 
     #[test]

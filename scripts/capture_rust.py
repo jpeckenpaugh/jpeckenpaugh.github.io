@@ -178,6 +178,13 @@ def main():
         action="store_true",
         help="load the Python cloud layout so sky spans match exactly",
     )
+    ap.add_argument(
+        "--actor-warmup",
+        type=float,
+        default=None,
+        help="advance ambient actors to this many seconds, then freeze",
+    )
+    ap.add_argument("--no-blink", action="store_true", help="set LOKARTA_NO_BLINK=1")
     args = ap.parse_args()
     if not BIN.exists():
         sys.exit(f"build first: cargo build --manifest-path {REPO/'rust'/'Cargo.toml'}")
@@ -200,6 +207,10 @@ def main():
             os.environ["LOKARTA_FREEZE"] = "1"
         if args.parity:
             os.environ["LOKARTA_PARITY"] = "1"
+        if args.actor_warmup is not None:
+            os.environ["LOKARTA_ACTOR_WARMUP"] = str(args.actor_warmup)
+        if args.no_blink:
+            os.environ["LOKARTA_NO_BLINK"] = "1"
         os.chdir(CWD)
         os.execv(str(BIN), [str(BIN)])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))

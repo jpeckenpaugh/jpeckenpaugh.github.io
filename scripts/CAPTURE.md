@@ -110,6 +110,34 @@ python3 scripts/horizon_diff.py \
 
 Reference captures and results: `reports/horizon-2026-12-02/index.html`.
 
+### Actor layer
+
+`player` is the avatar; `ambient` is the walking mushroom + fairy; `npc` is the
+door Mushy. `actors` aliases all three.
+
+```bash
+uv run --no-project --with pyte --with pillow python scripts/capture_tui.py \
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py \
+  --out /tmp/actors/py-35 --shots 4.9 --cols 100 --rows 30 \
+  --layers player,ambient --freeze --no-blink --actor-warmup 12 \
+  --keys "2.6:down,2.68:down,..."
+
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \
+  --scenario terrain35 --layers player,ambient --freeze --parity --no-blink \
+  --actor-warmup 12 --out /tmp/actors/rust-35
+```
+
+`--actor-warmup` advances both ambient actors by a fixed simulated time and
+freezes them; `--no-blink` pins the eyes open for exact frame comparisons.
+
+```bash
+python3 scripts/actor_diff.py \
+  --python /tmp/actors/py-35-1.txt \
+  --rust /tmp/actors/rust-35/terrain35-1.txt
+```
+
+Reference captures and results: `reports/actors-2026-12-02/index.html`.
+
 ## Report
 
 ```bash

@@ -25,7 +25,9 @@ pub struct Layers {
     pub horizon: bool,
     pub houses: bool,
     pub decor: bool,
-    pub actors: bool,
+    pub player: bool,
+    pub ambient: bool,
+    pub npc: bool,
     pub hud: bool,
 }
 
@@ -37,7 +39,9 @@ impl Layers {
             horizon: true,
             houses: true,
             decor: true,
-            actors: true,
+            player: true,
+            ambient: true,
+            npc: true,
             hud: true,
         }
     }
@@ -57,7 +61,9 @@ impl Layers {
             horizon: false,
             houses: false,
             decor: false,
-            actors: false,
+            player: false,
+            ambient: false,
+            npc: false,
             hud: false,
         };
         for part in raw.split(',') {
@@ -72,7 +78,9 @@ impl Layers {
                     layers.horizon = true;
                     layers.houses = true;
                     layers.decor = true;
-                    layers.actors = true;
+                    layers.player = true;
+                    layers.ambient = true;
+                    layers.npc = true;
                 }
                 "sky" => layers.sky = true,
                 "ground" | "road" => layers.ground = true,
@@ -84,7 +92,14 @@ impl Layers {
                     layers.houses = true;
                     layers.decor = true;
                 }
-                "actors" | "player" => layers.actors = true,
+                "actors" => {
+                    layers.player = true;
+                    layers.ambient = true;
+                    layers.npc = true;
+                }
+                "player" => layers.player = true,
+                "ambient" => layers.ambient = true,
+                "npc" => layers.npc = true,
                 "hud" => layers.hud = true,
                 _ => {}
             }
@@ -106,7 +121,9 @@ mod layer_tests {
                 && all.horizon
                 && all.houses
                 && all.decor
-                && all.actors
+                && all.player
+                && all.ambient
+                && all.npc
                 && all.hud
         );
         assert!(Layers::from_spec("").hud);
@@ -120,7 +137,7 @@ mod layer_tests {
         assert!(!layers.horizon);
         assert!(!layers.houses);
         assert!(!layers.decor);
-        assert!(!layers.actors);
+        assert!(!layers.player && !layers.ambient && !layers.npc);
         assert!(!layers.hud);
     }
 
@@ -136,14 +153,14 @@ mod layer_tests {
     fn props_include_horizon_houses_and_decor() {
         let layers = Layers::from_spec("props");
         assert!(layers.horizon && layers.houses && layers.decor);
-        assert!(!layers.actors && !layers.hud);
+        assert!(!layers.player && !layers.ambient && !layers.hud);
     }
 
     #[test]
     fn named_layers_are_additive() {
         let layers = Layers::from_spec("sky,hud");
         assert!(layers.sky && layers.hud);
-        assert!(!layers.ground && !layers.horizon && !layers.actors);
+        assert!(!layers.ground && !layers.horizon && !layers.player && !layers.ambient);
     }
 }
 
@@ -175,8 +192,13 @@ pub fn draw_world(
     if layers.houses {
         houses::draw(canvas, data, ctx);
     }
-    if layers.actors {
-        draw_actors(canvas, data, player, view, ctx);
+    if layers.ambient {
+        actors::draw(canvas, data, player, ctx);
+    }
+    if layers.npc {
+        draw_quest_mushy(canvas, data, player, view, ctx);
+    }
+    if layers.player {
         throw::draw(canvas, ctx);
         draw_player(canvas, data, player, view, ctx);
     }
@@ -212,17 +234,13 @@ pub(crate) fn actors_feet(ctx: &FrameContext) -> i32 {
     ctx.ground_base - 3
 }
 
-fn draw_actors(
+fn draw_quest_mushy(
     canvas: &mut Canvas,
     data: &Data,
     player: &Player,
     view: &StreetView,
     ctx: &FrameContext,
 ) {
-    // Ambient mushroom and fairy are scene dressing; the door Mushy below is
-    // the quest NPC and stays independent of their state machines.
-    actors::draw(canvas, data, player, ctx);
-
     // Mushy waits by the door, using the same art as battle.
     let form = if player.mushy_evolved {
         "mushroom_teen"
