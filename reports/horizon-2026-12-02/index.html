@@ -74,6 +74,12 @@
     <tr><td>Row 45</td><td class="ok">0 rows</td><td class="ok">921 / 921</td><td class="ok">921 / 921 (100%)</td></tr>
   </table>
 
+  <p>Transparency check: comparing the blank/non-blank mask of the
+  <code>terrain,horizon</code> captures (which ignores ground glyph scatter)
+  gives <strong>0 mismatches at rows 15, 25, 35, and 45</strong>. The house
+  interior and tree canopies now preserve the same opaque/transparent cells as
+  Python.</p>
+
   <h2>What changed</h2>
   <ul>
     <li><strong>New Rust <code>horizon</code> machine:</strong> centered <code>house_02</code>,
@@ -94,6 +100,10 @@
     <li><strong>Layer split:</strong> <code>horizon</code>, <code>houses</code>, and
       <code>decor</code> are now separate masks; <code>props</code> remains an alias
       for horizon + houses + decor.</li>
+    <li><strong>Transparency:</strong> plain sprite spaces are transparent; a space
+      whose mask key is <code>!</code> is opaque, matching
+      <code>travel_v01.draw_sprite</code>. That clears the focal house interior
+      without erasing tree canopies.</li>
   </ul>
 
   <h2>Still open</h2>

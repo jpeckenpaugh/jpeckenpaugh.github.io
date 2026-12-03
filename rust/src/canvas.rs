@@ -124,6 +124,10 @@ impl Canvas {
 
     /// Draw a sprite from `objects.json`/`opponents.json`: art rows plus a
     /// color mask where each mask char indexes `colors.json`.
+    /// Draw a sprite using `travel_v01.draw_sprite`'s transparency rule:
+    /// plain spaces are transparent, but a space whose mask key is `!` is an
+    /// opaque block. That is how player clothing and the focal house interior
+    /// cover the ground while tree canopies stay transparent.
     pub fn sprite(
         &mut self,
         x: i32,
@@ -136,13 +140,18 @@ impl Canvas {
         for (row, line) in art.iter().enumerate() {
             let mrow = mask.get(row);
             for (col, ch) in line.chars().enumerate() {
+                let key = mrow.and_then(|m| m.chars().nth(col));
+                let fg = key
+                    .and_then(|m| colors.get(&m).copied())
+                    .unwrap_or(fallback);
+                if key == Some('!') {
+                    // `!` is an opaque space in `_colorize_object_rows`.
+                    self.put(x + col as i32, y + row as i32, ' ', fg);
+                    continue;
+                }
                 if ch == ' ' {
                     continue;
                 }
-                let fg = mrow
-                    .and_then(|m| m.chars().nth(col))
-                    .and_then(|m| colors.get(&m).copied())
-                    .unwrap_or(fallback);
                 self.put(x + col as i32, y + row as i32, ch, fg);
             }
         }
@@ -193,6 +202,40 @@ pub fn hex(s: &str) -> (u8, u8, u8) {
         (r, g, b)
     } else {
         (200, 200, 200)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn bang_spaces_are_opaque_but_plain_spaces_are_transparent() {
+        let mut canvas = Canvas::new(4, 1);
+        let colors = HashMap::new();
+        canvas.put(0, 0, 'X', WHITE);
+        canvas.put(1, 0, 'Y', WHITE);
+        let art = vec!["  ".to_string()];
+        let mask = vec!["! ".to_string()];
+        canvas.sprite(0, 0, &art, &mask, &colors, WHITE);
+        assert_eq!(canvas.get(0, 0).unwrap().ch, ' ');
+        assert_eq!(canvas.get(1, 0).unwrap().ch, 'Y');
+    }
+
+    #[test]
+    fn a_bang_masks_a_non_space_to_an_opaque_space() {
+        let mut canvas = Canvas::new(2, 1);
+        canvas.put(0, 0, 'X', WHITE);
+        canvas.sprite(
+            0,
+            0,
+            &["A".to_string()],
+            &["!".to_string()],
+            &HashMap::new(),
+            WHITE,
+        );
+        assert_eq!(canvas.get(0, 0).unwrap().ch, ' ');
     }
 }
 

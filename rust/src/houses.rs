@@ -135,17 +135,35 @@ fn draw_facade(
     for (dy, line) in house.art.iter().enumerate() {
         let mask_line = house.mask.get(dy).map(String::as_str).unwrap_or("");
         for (dx, ch) in line.chars().enumerate() {
-            if ch == ' ' {
-                continue;
-            }
             let key = mask_line.chars().nth(dx).unwrap_or(' ');
             // '?' is an occupant window: the occupant or prop is drawn below.
             if key == '?' {
                 continue;
             }
             let color = data.colors.get(&key).copied().unwrap_or(BROWN);
+            // `!` is an opaque space; plain spaces stay transparent.
+            if key == '!' {
+                canvas.put(sx + dx as i32, top + dy as i32, ' ', color);
+                continue;
+            }
+            if ch == ' ' {
+                continue;
+            }
             canvas.put(sx + dx as i32, top + dy as i32, ch, color);
         }
+    }
+
+    // Python fills every `?` window cell with the occupant or an opaque space,
+    // never leaving the ground visible through an empty opening.
+    for (min_c, max_c, min_r, max_r) in &windows {
+        canvas.fill(
+            sx + *min_c,
+            top + *min_r,
+            max_c - min_c + 1,
+            max_r - min_r + 1,
+            ' ',
+            WHITE,
+        );
     }
 
     let blink = ((ctx.time + number as f32 * 0.37) % 4.2) < 0.16;

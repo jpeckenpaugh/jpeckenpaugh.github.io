@@ -72,6 +72,11 @@
     <tr><td>Player + mushroom + fairy, row 35</td><td class="ok">0 rows</td><td class="ok">118 / 118</td><td class="ok">118 / 118 (100%)</td></tr>
   </table>
 
+  <p>Transparency check: compare the blank/non-blank mask of the full
+  <code>terrain,horizon,player,ambient</code> captures. That ignores ground
+  glyph scatter and checks exactly where actors/horizon cover or reveal the
+  background: <strong>0 mismatches at both row 15 and row 35</strong>.</p>
+
   <h2>What changed</h2>
   <ul>
     <li><strong>Player palette bug:</strong> the <code>random</code> metadata key was
@@ -86,6 +91,10 @@
       the same depth projection. The old bob was removed.</li>
     <li><strong>Player anchor:</strong> verified against <code>build_avatar_placement</code>:
       centre x, feet row 23, legacy facing sprite.</li>
+    <li><strong>Opaque spaces:</strong> <code>travel_v01.draw_sprite</code> skips
+      plain spaces but draws a space whose mask key is <code>!</code>. Rust now
+      follows the same rule, so the player's shirt/legs/shoes block the ground
+      while the outer margins stay transparent.</li>
     <li><strong>Deterministic capture:</strong> <code>--actor-warmup 12</code> advances
       the actors to a fixed simulated time and freezes them; <code>--no-blink</code>
       pins eyes open for an exact frame comparison.</li>
