@@ -104,7 +104,11 @@ have isolated capture layers and exact comparisons:
 Result pages: `reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`,
 `reports/actors-2026-12-02`.
 
-Still open: avenue facades still use the flat foreground baseline (window
-occupants can show through the focal house differently); ground scatter remains
-generative; blink is disabled for exact actor captures; normal Rust uses its
-own cloud/tree generation unless `--parity` loads the Python fixtures.
+Avenue facades now use Python's six-band layout, road-relative x, and
+`horizon_depth_state` projection. House labels match Python exactly at rows
+25/35/45 (rows 23/13/3 respectively); the fixed-row Rust flower-box pass was
+removed. Result page: `reports/anchors-2026-12-03`.
+
+Still open: interhouse trees and house/horizon draw ordering; ground scatter
+remains generative; blink is disabled for exact actor captures; normal Rust
+uses its own cloud/tree generation unless `--parity` loads the Python fixtures.

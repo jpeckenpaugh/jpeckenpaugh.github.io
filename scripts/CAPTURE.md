@@ -138,6 +138,19 @@ python3 scripts/actor_diff.py \
 
 Reference captures and results: `reports/actors-2026-12-02/index.html`.
 
+### House anchoring
+
+The `houses` layer is independently capturable. Avenue facades project through
+`horizon_depth_state`; their labels should be at row 23 for depth 25, row 13
+for depth 35, and row 3 for depth 45.
+
+```bash
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \
+  --scenario terrain25 --layers houses --freeze --parity --out /tmp/anchors/rust-25
+```
+
+Reference captures and results: `reports/anchors-2026-12-03/index.html`.
+
 ## Report
 
 ```bash

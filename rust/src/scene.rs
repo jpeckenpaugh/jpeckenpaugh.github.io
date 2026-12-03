@@ -6,7 +6,7 @@
 //! state.
 
 use crate::actors;
-use crate::canvas::{Canvas, GREEN, WHITE};
+use crate::canvas::{Canvas, WHITE};
 use crate::data::Data;
 use crate::frame::FrameContext;
 use crate::ground;
@@ -15,7 +15,7 @@ use crate::houses;
 use crate::hud;
 use crate::sky;
 use crate::throw;
-use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_W, WORLD_W};
+use crate::world::{put_sprite, Player, StreetView, DOOR_X};
 
 /// Capture/debug layer mask. Defaults to `all` so gameplay is unchanged.
 #[derive(Clone, Copy)]
@@ -176,9 +176,12 @@ pub fn draw_world(
     if layers.sky {
         draw_sky(canvas, data, ctx);
     }
-    // Backside horizon sprites go under the ground so it can occlude them.
+    // Backside sprites go under the ground so it can occlude them.
     if layers.horizon {
         horizon::draw_backside(canvas, data, ctx);
+    }
+    if layers.houses {
+        houses::draw_backside(canvas, data, ctx);
     }
     if layers.ground {
         ground::draw(canvas, data, ctx);
@@ -186,11 +189,8 @@ pub fn draw_world(
     if layers.horizon {
         horizon::draw_foreground(canvas, data, ctx);
     }
-    if layers.decor {
-        draw_flowers(canvas, data, ctx);
-    }
     if layers.houses {
-        houses::draw(canvas, data, ctx);
+        houses::draw_foreground(canvas, data, ctx);
     }
     if layers.ambient {
         actors::draw(canvas, data, player, ctx);
@@ -209,22 +209,6 @@ pub fn draw_world(
 
 fn draw_sky(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     sky::draw(canvas, data, ctx);
-}
-
-fn draw_flowers(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    if let Some(bush) = data.obj("flower_box_small") {
-        let mut wx = 20;
-        let base = ctx.ground_base - 2;
-        while wx < WORLD_W {
-            let sx = wx - ctx.camera_x;
-            let in_road = (wx - ctx.road_center_world).abs() < 24;
-            if !in_road && sx > -8 && sx < SCREEN_W {
-                let y = base - (bush.art.len() as i32 - 1);
-                canvas.sprite(sx, y, &bush.art, &bush.mask, &data.colors, GREEN);
-            }
-            wx += 36;
-        }
-    }
 }
 
 /// Feet line for actors. `travel_v01` pins the avatar near the bottom of the

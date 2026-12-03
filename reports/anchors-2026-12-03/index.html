@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House and flower anchoring — Python vs Rust</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: #0a0b0c; color: #d8d2c4;
+    font: 14px/1.55 "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; color: #e8c86a; }
+  p { margin: 6px 0; color: #b9b3a6; max-width: 1250px; }
+  .wrap { max-width: 1550px; margin: 0 auto; }
+  .triple { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+  figure { margin: 0; border: 1px solid #2a2f36; border-radius: 8px; padding: 8px; background: #101216; }
+  figure img { width: 100%; display: block; border-radius: 5px; background: #050607; }
+  figcaption { margin-top: 6px; font-size: 12px; color: #9aa3ad; }
+  table { border-collapse: collapse; width: 100%; max-width: 1000px; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #23272e; }
+  th { color: #8d96a0; }
+  .ok { color: #78c878; font-weight: 600; }
+  .open { color: #e8c86a; font-weight: 600; }
+  code { color: #c9c2b2; }
+  ul { max-width: 1150px; color: #b9b3a6; }
+  li { margin: 4px 0; }
+  @media (max-width: 1200px) { .triple { grid-template-columns: 1fr; } .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>House and flower anchoring — Python vs Rust</h1>
+  <p>The bug: Rust avenue houses and the flower-box pass used
+  <code>FrameContext.ground_base</code> (a fixed screen row), so they stayed
+  pinned to the viewport while the ground moved. Houses are now projected with
+  <code>horizon_depth_state</code> and placed relative to the road at their
+  depth, using Python's six avenue bands (A–F). The Rust-only fixed-row
+  flower-box pass was removed; the remaining <code>*</code> ground flowers are
+  hashed from world row/column and scroll with the ground.</p>
+
+  <h2>Row 25 — before / after / Python</h2>
+  <div class="triple">
+    <figure><img src="before-rust-row25/terrain25-1.png" alt="Rust before row 25"><figcaption>Rust before — houses pinned to screen row</figcaption></figure>
+    <figure><img src="after-rust-row25/terrain25-1.png" alt="Rust after row 25"><figcaption>Rust after — houses anchored at depth 27</figcaption></figure>
+    <figure><img src="py-row25-1.png" alt="Python row 25"><figcaption>Python reference — labels at row 23</figcaption></figure>
+  </div>
+
+  <h2>Row 35 — before / after / Python</h2>
+  <div class="triple">
+    <figure><img src="before-rust-row35/terrain35-1.png" alt="Rust before row 35"><figcaption>Rust before — houses still at the same screen row</figcaption></figure>
+    <figure><img src="after-rust-row35/terrain35-1.png" alt="Rust after row 35"><figcaption>Rust after — houses moved up with their world depth</figcaption></figure>
+    <figure><img src="py-row35-1.png" alt="Python row 35"><figcaption>Python reference — labels at row 13</figcaption></figure>
+  </div>
+
+  <h2>Row 45 — before / after / Python</h2>
+  <div class="triple">
+    <figure><img src="before-rust-row45/terrain45-1.png" alt="Rust before row 45"><figcaption>Rust before — avenue houses culled entirely by row proximity</figcaption></figure>
+    <figure><img src="after-rust-row45/terrain45-1.png" alt="Rust after row 45"><figcaption>Rust after — houses now near the top, as in Python</figcaption></figure>
+    <figure><img src="py-row45-1.png" alt="Python row 45"><figcaption>Python reference — labels at row 3</figcaption></figure>
+  </div>
+
+  <h2>Proof of anchoring</h2>
+  <p>House label coordinates from house-only captures. The labels now move up
+  exactly with depth instead of staying fixed:</p>
+  <table>
+    <tr><th>Depth</th><th>Python #10</th><th>Rust #10</th><th>Python #11</th><th>Rust #11</th></tr>
+    <tr><td>Row 25</td><td class="ok">(row 23, col 8)</td><td class="ok">(row 23, col 8)</td><td class="ok">(row 23, col 76)</td><td class="ok">(row 23, col 76)</td></tr>
+    <tr><td>Row 35</td><td class="ok">(row 13, col 8)</td><td class="ok">(row 13, col 8)</td><td class="ok">(row 13, col 76)</td><td class="ok">(row 13, col 76)</td></tr>
+    <tr><td>Row 45</td><td class="ok">(row 3, col 12)</td><td class="ok">(row 3, col 12)</td><td class="ok">(row 3, col 72)</td><td class="ok">(row 3, col 72)</td></tr>
+  </table>
+
+  <h2>What changed</h2>
+  <ul>
+    <li><strong>House data:</strong> replaced the single world-x house chain with
+      Python's <code>build_crossroad_house_sprites</code> layout: six bands
+      (Ave A–F), 20 facades each, depth = crossroad row - 3.</li>
+    <li><strong>Projection:</strong> facades use
+      <code>horizon_depth_state</code>; x is computed from the road width at the
+      projected depth, matching Python's side slots and lateral offsets.</li>
+    <li><strong>Two passes:</strong> backside facades draw before the ground,
+      foreground facades after, so depth travel moves them correctly.</li>
+    <li><strong>Flowers:</strong> removed the fixed-row
+      <code>flower_box_small</code> pass. The Rust-only flower boxes were not in
+      the Python reference. The <code>*</code> ground scatter remains keyed by
+      world row/column and is already anchored.</li>
+  </ul>
+
+  <h2>Still open</h2>
+  <ul>
+    <li><strong>Interhouse trees:</strong> Python draws trees between facades;
+      Rust has not ported those yet. This is the one row-45 span difference.</li>
+    <li><strong>Occupant frames:</strong> house window occupants match position,
+      but their blink/frame phase can differ because blink is not yet ported.</li>
+    <li><strong>Ground scatter:</strong> generative glyph differences remain.</li>
+    <li><strong>House/layer ordering:</strong> houses are currently drawn after
+      horizon foreground; Python sorts houses and trees together by base row and
+      z-bias.</li>
+  </ul>
+
+  <h2>Reproduce</h2>
+  <p><code>uv run --no-project --with pyte --with pillow python scripts/capture_rust.py
+  --scenario terrain25 --layers terrain,horizon,houses,player,ambient
+  --freeze --parity --no-blink --actor-warmup 12
+  --out reports/anchors-2026-12-03/after-rust-row25</code></p>
+  <p>House-only: use <code>--layers houses</code>. Python reference:
+  <code>scripts/capture_tui.py --layers terrain,horizon,houses,player,ambient
+  --freeze --no-blink --actor-warmup 12</code> at rows 25/35/45.</p>
+</div>
+</body>
+</html>

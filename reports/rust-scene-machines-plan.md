@@ -117,6 +117,10 @@ Terrain, horizon, and actor parity are now isolated and validated:
   `reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`,
   `reports/actors-2026-12-02`.
 
-Remaining open: avenue facades still use the flat foreground baseline; ground
+Avenue facades now use Python's six-band layout, road-relative x, and
+`horizon_depth_state` projection; house labels match Python at rows 25/35/45.
+Result page: `reports/anchors-2026-12-03`.
+
+Remaining open: interhouse trees and house/horizon draw ordering; ground
 scatter remains generative; normal Rust still generates its own cloud/tree
 layout unless `--parity` loads the Python fixture.

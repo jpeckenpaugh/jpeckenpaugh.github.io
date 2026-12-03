@@ -33,10 +33,10 @@ door are. Keep going down for Ave B and the roaming fight.
   `Main Street < 50`, `#1 Ave A ≥ 50`, `Ave B ≥ 60`, `Ave C ≥ 90`.
 - The horizon, houses, ground band, and road shift with depth
   (`depth.rs` mirrors `cottage_v04`'s sky/ground window math).
-- The horizon layer (focal house + treeline) and ambient actors project through
-  `horizon_depth_state`: near sprites are backside and draw under the ground,
-  far ones are foreground and draw over it. Avenue facades currently share the
-  foreground `ground_base` line.
+- The horizon layer (focal house + treeline), avenue facades, and ambient actors
+  project through `horizon_depth_state`: near sprites are backside and draw under
+  the ground, far ones are foreground and draw over it. Avenue facades are
+  placed relative to the road width at their projected depth.
 - The road is projected from a world centre (x=549), not the viewport; strafing
   carries it with the ground.
 - New games start at the avenue centre (x=550) with the camera already centred,
@@ -59,7 +59,7 @@ The scene is composed from independent machines rather than one draw function:
 | `sky.rs` | 1100-column cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
 | `ground.rs` | Ground scatter + road that widens with distance; crossroads every 30 rows |
 | `horizon.rs` | Centered `house_02`, flanking trees, border treeline; backside/foreground split |
-| `houses.rs` | Avenue `house_02` facades, mask-window occupants, labels, #10 vial rack |
+| `houses.rs` | Six avenue bands of `house_02` facades, depth-projected, with occupants/labels |
 | `actors/mushroom.rs` | Crosses Ave A at row 35; pebble → frown → burrow → hidden → emerge |
 | `actors/fairy.rs` | Crosses Ave A at row 31; five-frame flap and pebble flee |
 | `hud.rs` | Objective, real pebbles/throw/time block, prompt, stats band |
@@ -109,8 +109,8 @@ backs up `saves/rust-slot1.json` so captures always start from New Game.
 Parity captures use `--layers terrain,horizon,player,ambient --freeze
 --parity`, plus `--actor-warmup 12 --no-blink` for deterministic actor frames.
 See `scripts/CAPTURE.md` and the result pages in
-`reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`, and
-`reports/actors-2026-12-02`.
+`reports/terrain-2026-12-02`, `reports/horizon-2026-12-02`,
+`reports/actors-2026-12-02`, and `reports/anchors-2026-12-03`.
 
 ## Tests
 
@@ -118,10 +118,10 @@ See `scripts/CAPTURE.md` and the result pages in
 cd rust && cargo test
 ```
 
-58 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
+57 tests: depth/horizon projection vs `cottage_v04` fixtures, sky/road, cloud
 field sizing, layer masks, avatar facings/frames, palette keys, sprite
-transparency, mushroom variants, 2D trigger gating, house labels, window
-openings, actor state machines, throw cooldown/direction/reactions, HUD
+transparency, mushroom variants, 2D trigger gating, house bands/depths and
+window openings, actor state machines, throw cooldown/direction/reactions, HUD
 objective, combat, items, shop, stat points, recruitment, fusion, and
 save-shaped state.
 
@@ -131,8 +131,9 @@ save-shaped state.
   but sprites are not re-scaled per depth like a full 3D projection.
 - Pebble throwing is implemented, but there are no collectible pebble pickups
   yet; the player starts with 6.
-- Avenue facades still share one foreground baseline; the focal horizon house,
-  treeline, and ambient actors use Python's depth projection.
+- Interhouse trees between avenue facades are not ported yet; Python sorts
+  houses and horizon sprites together, while Rust draws houses after the
+  horizon foreground for now.
 - Window occupants are center-cropped into the window openings rather than
   redrawn at larger scale; per-house hat-band recolouring is skipped (the
   ambient Ave A mushroom does use its `╺◇╸` band).
