@@ -23,6 +23,7 @@ mod houses;
 mod hud;
 mod scene;
 mod sky;
+mod throw;
 mod world;
 
 use std::io::{stdout, Write};
@@ -127,8 +128,11 @@ fn main() -> std::io::Result<()> {
             next_anim = now + Duration::from_millis(33);
         }
 
-        // Camera easing and sprite animation run on the poll timeout.
-        let target = (player.x as f32 - 40.0).clamp(0.0, (WORLD_W - SCREEN_W) as f32);
+        // Camera easing and sprite animation run on the poll timeout. Target the
+        // view centre (as travel_v01 keeps the avatar near the middle), not a
+        // left-of-centre offset.
+        let target =
+            (player.x as f32 - SCREEN_W as f32 / 2.0).clamp(0.0, (WORLD_W - SCREEN_W) as f32);
         if (camera_x - target).abs() > 0.01 {
             camera_x += (target - camera_x).clamp(-2.0, 2.0);
             dirty = true;
@@ -156,15 +160,22 @@ fn main() -> std::io::Result<()> {
 
         if dirty {
             let trigger = data.active_trigger(player.x, player.row);
-            let prompt = trigger.map(|t| match t.kind.as_str() {
-                "roaming" => {
-                    if player.quest_01d_done || player.roaming_done {
-                        "[ A / Seek Crows ]".to_string()
-                    } else {
-                        "[ A / Investigate ]".to_string()
+            let prompt = trigger.map(|t| {
+                let action = match t.kind.as_str() {
+                    "roaming" => {
+                        if player.quest_01d_done || player.roaming_done {
+                            "Seek Crows".to_string()
+                        } else {
+                            "Investigate".to_string()
+                        }
                     }
+                    _ => t.prompt.clone(),
+                };
+                // Inline address, mirroring `[A Knock] #10 Ave A`.
+                match &t.address {
+                    Some(address) => format!("[ A / {} ] {}", action, address),
+                    None => format!("[ A / {} ]", action),
                 }
-                _ => format!("[ A / {} ]", t.prompt),
             });
             let view = StreetView {
                 camera_x: camera_x.round() as i32,
@@ -505,6 +516,11 @@ fn main() -> std::io::Result<()> {
                                 tag,
                             },
                         };
+                    }
+                }
+                KeyCode::Char('t') => {
+                    if player.pebbles > 0 && throw::try_throw(player.x, facing, player.row) {
+                        player.pebbles -= 1;
                     }
                 }
                 KeyCode::Char('m') => state = State::Journal,

@@ -5,9 +5,13 @@ Input directory must contain capture pairs produced by:
   scripts/capture_tui.py  (Python: py-*-N.png/.txt)
   scripts/capture_rust.py (Rust:   <scenario>-N.png/.txt)
 
+Optionally pass --before-src pointing at an older Rust capture directory. Its
+`<scenario>-N` frames are shown as the "before" middle column, so the page can
+show the drift and the change without deleting the earlier evidence.
+
 Usage:
   uv run --no-project --with pillow python scripts/build_compare_page.py \
-      --src /tmp/c0 --out docs/compare
+      --src /tmp/c1 --before-src /tmp/c0 --out docs/compare
 """
 import argparse
 import html
@@ -21,7 +25,9 @@ PAIRS = [
     (
         "main",
         "Main Street",
-        "Both builds at the start of the avenue: Python at landscape position 15, Rust at depth row 15.",
+        "Both builds at the start of the avenue. Python is at landscape position 15; "
+        "Rust is at depth row 15. Rust now centres the avatar in the 100-column view "
+        "instead of parking it at x=20.",
         "py-main-1",
         "street-1",
         "world_story_v01.py — Main Street (position 15)",
@@ -30,11 +36,13 @@ PAIRS = [
     (
         "ave-a",
         "Ave A · Mushy's door",
-        "Python at landscape position ~30 (trigger row), Rust at row 55. Both show the #10 house and the knock prompt.",
+        "Python is at landscape position 30 (its knock row); Rust is at row 55. "
+        "These are the same content band — Rust travels in 5-row stops, so row 55 "
+        "is Ave A rather than Python's row 30.",
         "py-avea-1",
         "door-1",
         "world_story_v01.py — Ave A, [A Knock] #10 Ave A",
-        "Rust — Ave A, [ A / Knock ]",
+        "Rust — Ave A, [ A / Knock ] #10 Ave A",
     ),
 ]
 
@@ -61,7 +69,7 @@ def compare(py_txt: Path, rs_txt: Path) -> tuple[int, list[tuple[str, bool, bool
     return differing, token_rows
 
 
-def build(src: Path, out: Path) -> Path:
+def build(src: Path, out: Path, before: Path | None = None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     img_dir = out / "img"
     img_dir.mkdir(exist_ok=True)
@@ -76,6 +84,9 @@ def build(src: Path, out: Path) -> Path:
             if not required.exists():
                 raise SystemExit(f"missing capture file: {required}")
 
+        before_png = before / f"{rs}.png" if before else None
+        has_before = bool(before_png and before_png.exists())
+
         # Normalize both captures to the same display width in the page.
         py_dst = img_dir / f"{pair_id}-python.png"
         rs_dst = img_dir / f"{pair_id}-rust.png"
@@ -87,12 +98,44 @@ def build(src: Path, out: Path) -> Path:
         with Image.open(rs_png) as im:
             rs_size = im.size
 
+        figures = [
+            f"""
+    <figure>
+      <img src="img/{pair_id}-python.png" alt="{html.escape(py_cap)}">
+      <figcaption>{html.escape(py_cap)} <span class="dim">({py_size[0]}×{py_size[1]})</span></figcaption>
+    </figure>"""
+        ]
+        if has_before:
+            before_dst = img_dir / f"{pair_id}-rust-before.png"
+            shutil.copyfile(before_png, before_dst)
+            with Image.open(before_png) as im:
+                before_size = im.size
+            figures.append(
+                f"""
+    <figure>
+      <img src="img/{pair_id}-rust-before.png" alt="Rust before — {html.escape(rs_cap)}">
+      <figcaption>Rust — before (row/position matched) <span class="dim">({before_size[0]}×{before_size[1]})</span></figcaption>
+    </figure>"""
+            )
+        figures.append(
+            f"""
+    <figure>
+      <img src="img/{pair_id}-rust.png" alt="{html.escape(rs_cap)}">
+      <figcaption>{html.escape(rs_cap)} <span class="dim">({rs_size[0]}×{rs_size[1]})</span></figcaption>
+    </figure>"""
+        )
+
         differing, tokens = compare(py_txt, rs_txt)
         token_html = "".join(
             f"<tr><td>{html.escape(t)}</td>"
             f"<td class=\"{'yes' if p else 'no'}\">{'✓' if p else '—'}</td>"
             f"<td class=\"{'yes' if r else 'no'}\">{'✓' if r else '—'}</td></tr>"
             for t, p, r in tokens
+        )
+        before_note = (
+            "The middle frame is the previous Rust build; the right frame is this pass."
+            if has_before
+            else ""
         )
         cards.append(
             f"""
@@ -101,20 +144,13 @@ def build(src: Path, out: Path) -> Path:
     <h2>{html.escape(title)}</h2>
     <p>{html.escape(subtitle)}</p>
   </header>
-  <div class="pair">
-    <figure>
-      <img src="img/{pair_id}-python.png" alt="{html.escape(py_cap)}">
-      <figcaption>{html.escape(py_cap)} <span class="dim">({py_size[0]}×{py_size[1]})</span></figcaption>
-    </figure>
-    <figure>
-      <img src="img/{pair_id}-rust.png" alt="{html.escape(rs_cap)}">
-      <figcaption>{html.escape(rs_cap)} <span class="dim">({rs_size[0]}×{rs_size[1]})</span></figcaption>
-    </figure>
+  <div class="pair{' three' if has_before else ''}">
+    {''.join(figures)}
   </div>
   <div class="diff">
-    <p><strong>{differing}/30 rows differ.</strong> The builds are not at the same x, depth
-    projection, or font scale, so row diffing is only a rough signal. Use the
-    checklist below and the frames themselves.</p>
+    <p><strong>{differing}/30 rows differ.</strong> {before_note}
+    The builds still differ in font scale and depth projection, so row diffing is
+    only a rough signal. Use the checklist below and the frames themselves.</p>
     <table>
       <thead><tr><th>Element</th><th>Python</th><th>Rust</th></tr></thead>
       <tbody>{token_html}</tbody>
@@ -150,8 +186,10 @@ def build(src: Path, out: Path) -> Path:
   }}
   .card header {{ margin-bottom: 12px; }}
   .pair {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }}
+  .pair.three {{ grid-template-columns: repeat(3, 1fr); }}
   figure {{ margin: 0; }}
-  img {{ width: 100%; height: 430px; object-fit: contain; display: block; border-radius: 6px; background: #050607; }}
+  img {{ width: 100%; height: 380px; object-fit: contain; display: block; border-radius: 6px; background: #050607; }}
+  .pair.three img {{ height: 270px; }}
   figcaption {{ margin-top: 6px; font-size: 12px; color: #9aa3ad; }}
   .dim {{ color: #6d7680; }}
   .diff {{ margin-top: 14px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }}
@@ -162,14 +200,13 @@ def build(src: Path, out: Path) -> Path:
   .yes {{ color: #78c878; }}
   .no {{ color: #77504d; }}
   .notes {{ max-width: 1500px; margin: 22px auto 0; }}
-  .notes ul {{ margin: 8px 0 0 18px; }}
   .notes li {{ margin: 4px 0; color: #b9b3a6; }}
   pre {{
     background: #0b0d10; border: 1px solid #23272e; border-radius: 6px;
     padding: 10px 12px; overflow-x: auto; font-size: 12px; color: #c9c2b2;
   }}
-  @media (max-width: 900px) {{
-    .pair {{ grid-template-columns: 1fr; }}
+  @media (max-width: 1000px) {{
+    .pair, .pair.three {{ grid-template-columns: 1fr; }}
     .diff {{ grid-template-columns: 1fr; }}
   }}
 </style>
@@ -177,7 +214,7 @@ def build(src: Path, out: Path) -> Path:
 <body>
   <div class="top">
     <h1>Lokarta — Python vs Rust, side by side</h1>
-    <p>Static C0 capture comparison. Both frames are 100×30 terminal snapshots rendered
+    <p>Static C0 capture comparison. All frames are 100×30 terminal snapshots rendered
     through the same PTY → pyte → PNG pipeline. Python runs
     <code>world_story_v01.py</code>; Rust is the native <code>lokarta-rust</code> slice.</p>
     <p class="links"><a href="../">← Lokarta web demo</a></p>
@@ -186,24 +223,36 @@ def build(src: Path, out: Path) -> Path:
     {''.join(cards)}
   </div>
   <div class="notes">
-    <h2>What this shows</h2>
+    <h2>What changed in this pass</h2>
     <ul>
-      <li><strong>Both:</strong> depth-based street, house labels (#10 Ave A), window occupants, an objective line, and a door prompt.</li>
-      <li><strong>Python-only:</strong> pebble/throw HUD, timer, inline <code>[A Knock]</code> at the door, denser window dressing and a larger walking mushroom with a follower.</li>
-      <li><strong>Rust-only:</strong> HP/MP/GP/XP band, cleaner HUD rows, 5-row depth stops instead of 1-row travel, fixed 100-column framing.</li>
-      <li><strong>Not comparable pixel-for-pixel:</strong> different x positions, depth projections, and font sizes; the checklist and the frames are the useful artifacts.</li>
+      <li><strong>Camera:</strong> Rust now targets the view centre and starts at x=50, so the avatar is centred like Python.</li>
+      <li><strong>Houses:</strong> Rust draws the richer <code>house_02</code> facades (awning, curtains, two window openings) and places occupants inside the mask windows; #11 sits east of the door.</li>
+      <li><strong>Prompt:</strong> the inline prompt now carries the address (<code>[ A / Knock ] #10 Ave A</code>), matching <code>[A Knock] #10 Ave A</code>; the separate top-centre depth address is gone.</li>
+      <li><strong>HUD:</strong> <code>Pebbles / Throw / Time</code> are real: <code>t</code> consumes a pebble, a projectile arcs, the cooldown ticks, and the mushroom/fairy react. Evidence: <code>img/rust-throw-arc.png</code>, <code>img/rust-throw-reaction.png</code>, <code>img/python-throw.png</code>.</li>
+      <li><strong>Ground/sky:</strong> the ground now starts at the sky window (no dark gap at depth), trees use all three <code>tree_large</code> variants, and the avatar stands on the same foreground line as the doors.</li>
+      <li><strong>Still open:</strong> Python's depth stagger (nearer houses sit lower) and the focal Main Street house are not ported; Rust keeps a flat staged baseline.</li>
     </ul>
     <h2>Reproduce</h2>
 <pre>cd /Users/jarad/git/jpeckenpaugh.github.io
+# Python: Main Street, then 15 downs to the Ave A trigger row
 uv run --no-project --with pyte --with pillow python scripts/capture_tui.py \\
   --cwd "$PWD" --python python3.14 --script world_story_v01.py \\
-  --out /tmp/c0/py-main --shots 2.2 --cols 100 --rows 30
+  --out /tmp/c1/py-main --shots 2.2 --cols 100 --rows 30
+uv run --no-project --with pyte --with pillow python scripts/capture_tui.py \\
+  --cwd "$PWD" --python python3.14 --script world_story_v01.py \\
+  --out /tmp/c1/py-avea --shots 4.2 --cols 100 --rows 30 \\
+  --keys "2.6:down+down+down+down+down+down+down+down+down+down+down+down+down+down+down"
 
+# Rust: same states (street/door) plus the throw capture
 uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \\
-  --scenario street --out /tmp/c0
+  --scenario street --out /tmp/c1
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \\
+  --scenario door --out /tmp/c1
+uv run --no-project --with pyte --with pillow python scripts/capture_rust.py \\
+  --scenario throw --out /tmp/c1
 
 uv run --no-project --with pillow python scripts/build_compare_page.py \\
-  --src /tmp/c0 --out docs/compare</pre>
+  --src /tmp/c1 --before-src /tmp/c0 --out docs/compare</pre>
   </div>
 </body>
 </html>"""
@@ -216,9 +265,10 @@ uv run --no-project --with pillow python scripts/build_compare_page.py \\
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="/tmp/c0")
+    ap.add_argument("--before-src", default=None, help="older Rust capture dir for before/after columns")
     ap.add_argument("--out", default="docs/compare")
     args = ap.parse_args()
-    build(Path(args.src), Path(args.out))
+    build(Path(args.src), Path(args.out), Path(args.before_src) if args.before_src else None)
 
 
 if __name__ == "__main__":

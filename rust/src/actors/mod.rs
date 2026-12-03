@@ -27,9 +27,20 @@ struct WorldActors {
 thread_local! {
     static ACTORS: RefCell<WorldActors> = RefCell::new(WorldActors {
         mushroom: Mushroom::new(84.0),
-        fairy: Fairy::new(64.0),
+        // Start east of #11 so the fairy is visible at Ave A's right edge.
+        fairy: Fairy::new(170.0),
         last_time: 0.0,
         started: false,
+    });
+}
+
+/// A pebble landed here: startle the mushroom into its burrow chain and send
+/// the fairy fleeing for a moment. Called by the throw machine on impact.
+pub fn startle_at(world_x: f32, row: i32) {
+    ACTORS.with(|slot| {
+        let mut actors = slot.borrow_mut();
+        actors.mushroom.startle_from(world_x, row);
+        actors.fairy.startle_from(world_x, row);
     });
 }
 

@@ -73,19 +73,29 @@ SCENARIOS = {
     "actors": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.6, RIGHT * 4)],
+        + [(4.6, RIGHT * 5)],
         [5.4, 7.2],
     ),
+    # Start x is 50 (view centre); 14 rights puts the player at 134, inside
+    # Mushy's x=130 door radius.
     "door": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.4 + 0.2 * i, RIGHT * 4) for i in range(5)],
-        [5.7],
+        + [(4.4, RIGHT * 12), (4.8, RIGHT * 2)],
+        [6.0],
+    ),
+    # Ave A, throw right toward the walking mushroom; capture the arc and the
+    # startled reaction.
+    "throw": (
+        [(0.8, "a"), (1.4, "a")]
+        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(4.6, "t")],
+        [4.8, 5.7],
     ),
     "battle": (
         [(0.8, "a"), (1.4, "a")]
         + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.4 + 0.2 * i, RIGHT * 4) for i in range(5)]
+        + [(4.4, RIGHT * 12), (4.8, RIGHT * 2)]
         + [(5.8, "a"), (6.3, "a"), (6.8, "a"), (7.3, "a"), (7.8, "a"), (8.3, "a")],
         [5.6, 6.2, 7.6, 9.0],
     ),

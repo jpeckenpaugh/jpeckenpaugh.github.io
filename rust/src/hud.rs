@@ -1,28 +1,33 @@
 //! The street HUD band.
 //!
-//! Rows 27–29 are opaque: the ground/scatter is cleared before the prompt,
-//! stats, and control hint are drawn. The top line keeps the centered address
-//! while a compact objective summary sits on the left.
+//! Composition follows `travel_v01`: objective top-left, pebble/throw/time
+//! readouts top-right, the prompt above the stats band, and the control legend
+//! on the last row. Rows 27–29 are opaque so ground texture never shows behind
+//! the HUD. The pebble and throw lines report real throw-machine state.
 
-use crate::canvas::{Canvas, CYAN, DIM, WHITE, YELLOW};
+use crate::canvas::{Canvas, CYAN, DIM, WHITE};
 use crate::data::Data;
-use crate::world::{address, Player, StreetView, SCREEN_W};
+use crate::frame::FrameContext;
+use crate::throw;
+use crate::world::{Player, StreetView, SCREEN_W};
 
 const OBJECTIVE_MAX: usize = 72;
+const PEBBLE_COLOR: (u8, u8, u8) = (235, 220, 170);
+const THROW_COLOR: (u8, u8, u8) = (205, 205, 255);
+const TIME_COLOR: (u8, u8, u8) = (200, 235, 200);
 
-pub fn draw(canvas: &mut Canvas, data: &Data, player: &Player, view: &StreetView) {
+pub fn draw(
+    canvas: &mut Canvas,
+    data: &Data,
+    player: &Player,
+    view: &StreetView,
+    ctx: &FrameContext,
+) {
     // Keep road texture from showing behind the HUD.
     canvas.fill(0, 27, SCREEN_W, 3, ' ', DIM);
 
-    let addr = format!("[ {} ]", address(player.row));
-    let addr_start = (SCREEN_W - addr.chars().count() as i32) / 2;
-    canvas.text_center(0, &addr, YELLOW);
-
-    // Leave the centered address readable: the objective can use the space to
-    // its left (and is still capped at the requested ~72 columns).
     let objective = objective_text(data, player);
-    let room = (addr_start - 3).max(8) as usize;
-    let line = fit(&objective, room.min(OBJECTIVE_MAX));
+    let line = fit(&objective, OBJECTIVE_MAX);
     canvas.fill(
         0,
         0,
@@ -32,6 +37,35 @@ pub fn draw(canvas: &mut Canvas, data: &Data, player: &Player, view: &StreetView
         DIM,
     );
     canvas.text(1, 0, &line, DIM);
+
+    // Right-aligned status block, rows 1–3 as in travel_v01.
+    let pebbles = format!("Pebbles: {}", player.pebbles.max(0));
+    canvas.text(
+        SCREEN_W - pebbles.chars().count() as i32 - 1,
+        1,
+        &pebbles,
+        PEBBLE_COLOR,
+    );
+    let cooldown = throw::cooldown();
+    let throw_line = if cooldown <= 0.0 {
+        "Throw: ready".to_string()
+    } else {
+        format!("Throw: {:.1}s", cooldown)
+    };
+    canvas.text(
+        SCREEN_W - throw_line.chars().count() as i32 - 1,
+        2,
+        &throw_line,
+        THROW_COLOR,
+    );
+    let total = ctx.time.max(0.0) as u32;
+    let time_line = format!("Time: {:02}:{:02}", total / 60, total % 60);
+    canvas.text(
+        SCREEN_W - time_line.chars().count() as i32 - 1,
+        3,
+        &time_line,
+        TIME_COLOR,
+    );
 
     if let Some(prompt) = &view.prompt {
         canvas.text_center(27, prompt, crate::canvas::BRIGHT_GREEN);
@@ -47,9 +81,9 @@ pub fn draw(canvas: &mut Canvas, data: &Data, player: &Player, view: &StreetView
         WHITE,
     );
     let hint = if player.stat_points > 0 {
-        "arrows move   A confirm   M journal   P points   Q quit"
+        "arrows move   A confirm   T throw   M journal   P points   Q quit"
     } else {
-        "arrows move   A confirm   S back   M journal   Q quit"
+        "arrows move   A confirm   T throw   S back   M journal   Q quit"
     };
     canvas.text(1, 29, hint, DIM);
     let weapon = match player.weapon.as_str() {

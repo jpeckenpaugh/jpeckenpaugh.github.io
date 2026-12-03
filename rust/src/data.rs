@@ -100,6 +100,8 @@ pub struct Trigger {
     pub x_radius: i32,
     pub row_radius: i32,
     pub prompt: String,
+    /// Optional place label appended to the inline prompt (`#10 Ave A`).
+    pub address: Option<String>,
     pub quest: Option<String>,
 }
 
@@ -426,6 +428,7 @@ impl Data {
                         x_radius: t["x_radius"].as_i64().unwrap_or(16) as i32,
                         row_radius: t["row_radius"].as_i64().unwrap_or(5) as i32,
                         prompt: t["prompt"].as_str().unwrap_or("Use").to_string(),
+                        address: t["address"].as_str().map(|s| s.to_string()),
                         quest: t["quest"].as_str().map(|s| s.to_string()),
                     });
                 }
@@ -481,22 +484,24 @@ impl Data {
 
 /// Fallback so the slice still runs if `overworld.json` is missing.
 fn default_triggers() -> Vec<Trigger> {
-    let mk = |id: &str, kind: &str, x: i32, row: i32, prompt: &str| Trigger {
-        id: id.into(),
-        kind: kind.into(),
-        x,
-        row,
-        x_radius: 16,
-        row_radius: 5,
-        prompt: prompt.into(),
-        quest: None,
-    };
+    let mk =
+        |id: &str, kind: &str, x: i32, row: i32, prompt: &str, address: Option<&str>| Trigger {
+            id: id.into(),
+            kind: kind.into(),
+            x,
+            row,
+            x_radius: 16,
+            row_radius: 5,
+            prompt: prompt.into(),
+            address: address.map(str::to_string),
+            quest: None,
+        };
     vec![
-        mk("home", "rest", 20, 15, "Rest"),
-        mk("shop", "shop", 58, 55, "Shop"),
-        mk("temple", "temple", 94, 55, "Temple"),
-        mk("mushy_door", "quest", 130, 55, "Knock"),
-        mk("roaming", "roaming", 210, 75, "Investigate"),
+        mk("home", "rest", 50, 15, "Rest", None),
+        mk("shop", "shop", 58, 55, "Shop", Some("General Store")),
+        mk("temple", "temple", 94, 55, "Temple", Some("Temple")),
+        mk("mushy_door", "quest", 130, 55, "Knock", Some("#10 Ave A")),
+        mk("roaming", "roaming", 210, 75, "Investigate", Some("Ave B")),
     ]
 }
 
@@ -533,8 +538,9 @@ mod tests {
     fn triggers_need_the_right_row() {
         let data = Data::load().expect("assets");
         assert!(data.active_trigger(58, 55).is_some(), "shop on Ave A");
-        assert!(
-            data.active_trigger(58, 15).is_none(),
+        assert_ne!(
+            data.active_trigger(58, 15).map(|t| t.kind.as_str()),
+            Some("shop"),
             "same x on Main Street must not open the shop"
         );
         assert!(data.active_trigger(130, 55).is_some(), "Mushy's door");

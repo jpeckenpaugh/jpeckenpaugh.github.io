@@ -12,7 +12,8 @@ use crate::ground;
 use crate::houses;
 use crate::hud;
 use crate::sky;
-use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_W, WORLD_W};
+use crate::throw;
+use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_H, SCREEN_W, WORLD_W};
 
 pub fn draw_world(
     canvas: &mut Canvas,
@@ -23,13 +24,16 @@ pub fn draw_world(
 ) {
     canvas.clear();
     draw_sky(canvas, data, ctx);
-    draw_treeline(canvas, data, ctx);
-    houses::draw(canvas, data, ctx);
     ground::draw(canvas, data, ctx);
+    // Trees and houses are foreground props in travel_v01: both are drawn
+    // after the ground rows so their full silhouettes stay visible.
+    draw_treeline(canvas, data, ctx);
     draw_flowers(canvas, data, ctx);
+    houses::draw(canvas, data, ctx);
     draw_actors(canvas, data, player, view, ctx);
+    throw::draw(canvas, ctx);
     draw_player(canvas, data, player, view, ctx);
-    hud::draw(canvas, data, player, view);
+    hud::draw(canvas, data, player, view, ctx);
 }
 
 fn draw_sky(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
@@ -37,14 +41,17 @@ fn draw_sky(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
 }
 
 fn draw_treeline(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    if let Some(tree) = data.obj("tree_large") {
-        let mut wx = 24;
-        while wx < WORLD_W {
+    // Travel_v01 mixes tree_large/_2/_3 in the roadside rows.
+    let variants = ["tree_large", "tree_large_2", "tree_large_3"];
+    let mut wx = 24;
+    let mut i = 0usize;
+    while wx < WORLD_W {
+        if let Some(tree) = data.obj(variants[i % variants.len()]) {
             let sx = wx - ctx.camera_x;
             if sx > -14 && sx < SCREEN_W {
                 canvas.sprite(
                     sx,
-                    ctx.horizon - 9,
+                    (ctx.horizon - 9).max(1),
                     &tree.art,
                     &tree.mask,
                     &data.colors,
@@ -52,7 +59,10 @@ fn draw_treeline(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
                 );
             }
             wx += 36;
+        } else {
+            wx += 36;
         }
+        i += 1;
     }
 }
 
@@ -76,10 +86,11 @@ fn draw_flowers(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     }
 }
 
-/// Feet line for actors, above the ground so they read as standing on it.
-fn actors_feet(ctx: &FrameContext) -> i32 {
-    let road_top = (ctx.horizon + 7).min(24);
-    (road_top - 1).min(24)
+/// Feet line for actors. `travel_v01` pins the avatar near the bottom of the
+/// view (`SCREEN_H - height - 6`); mirroring the resulting foot line keeps the
+/// player in the foreground instead of floating at the horizon.
+pub(crate) fn actors_feet() -> i32 {
+    SCREEN_H - 7
 }
 
 fn draw_actors(
@@ -113,7 +124,7 @@ fn draw_actors(
             canvas,
             data,
             DOOR_X - 14 - ctx.camera_x,
-            actors_feet(ctx),
+            actors_feet(),
             art,
             mask,
             WHITE,
@@ -138,7 +149,7 @@ fn draw_player(
             canvas,
             data,
             player.x - ctx.camera_x,
-            actors_feet(ctx),
+            actors_feet(),
             &sprite.art,
             &sprite.mask,
             WHITE,

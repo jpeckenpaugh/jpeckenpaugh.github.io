@@ -87,6 +87,13 @@ W1–W6 landed in `rust/`: `frame.rs`, `scene.rs`, `sky.rs`, `ground.rs`,
 zero warnings. Capture scenarios `houses` and `actors` added; reference
 screenshots in `reports/playtest-2026-12-02/rust-scene-*.png`.
 
-Deviations: pebble throwing is out of scope; window occupants are center-cropped
-into existing window openings; the sky cloud field is 240 columns (2.4 screens)
-for the 100-column slice.
+Deviations: the sky cloud field is 240 columns (2.4 screens) for the
+100-column slice.
+
+## Gap pass (2026-12-02, later)
+
+`throw.rs` now implements a real pebble throw (`t`, arc, cooldown, mushroom and
+fairy reactions), so the `Pebbles / Throw / Time` HUD is live. Houses moved to
+`house_02` with mask-window occupants, the avatar is centred, prompts carry the
+address, and the ground starts at the sky window. `cargo test` is 49 green,
+zero warnings. See `reports/rust-gap-analysis.md` and `docs/compare/`.

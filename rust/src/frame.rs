@@ -41,10 +41,10 @@ impl FrameContext {
     pub fn new(player: &Player, view: &StreetView) -> Self {
         let row = player.row.clamp(depth::STEP, depth::TOTAL);
         let sky_rows = depth::sky_rows(row);
-        // The ground line keeps the old street's house/tree anchoring
-        // (`horizon + 6`), while the sky field clips independently to
-        // `sky_rows`. This preserves the facade layout as depth changes.
-        let horizon = (depth::horizon(row) + 6).clamp(1, SCREEN_H - 1);
+        // The ground begins where the sky window ends, as in `cottage_v04`'s
+        // `build_scene_zones`: at depth the sky shrinks to 5 rows and the
+        // street fills the rest instead of leaving a dark band.
+        let horizon = depth::sky_rows(row).clamp(1, SCREEN_H - 1);
         let camera_x = view.camera_x.clamp(0, WORLD_W - SCREEN_W);
         FrameContext {
             row,
@@ -78,7 +78,7 @@ mod tests {
         let ctx = FrameContext::new(&player, &view());
         assert_eq!(ctx.row, 55);
         assert_eq!(ctx.sky_rows, depth::sky_rows(55));
-        assert_eq!(ctx.horizon, depth::horizon(55) + 6);
+        assert_eq!(ctx.horizon, depth::sky_rows(55));
         assert!(ctx.horizon > 0 && ctx.horizon < SCREEN_H);
         assert!(ctx.time >= 0.0);
     }

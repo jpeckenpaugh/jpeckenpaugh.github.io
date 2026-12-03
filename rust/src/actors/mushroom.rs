@@ -8,6 +8,7 @@
 use crate::canvas::{Canvas, WHITE};
 use crate::data::Data;
 use crate::frame::FrameContext;
+use crate::world::SCREEN_H;
 
 pub const ACTOR_ROW: i32 = 55;
 pub const TOTAL_ROWS: u8 = 4;
@@ -150,6 +151,19 @@ impl Mushroom {
         self.dir = if player_x as f32 >= self.x { 1 } else { -1 };
     }
 
+    /// A thrown pebble landing nearby gets the same startle response as a
+    /// player walking too close, but only when the mushroom is on the surface.
+    pub fn startle_from(&mut self, world_x: f32, player_row: i32) {
+        if (ACTOR_ROW - player_row).abs() > 10 {
+            return;
+        }
+        if (world_x - self.x).abs() <= NEAR_RADIUS
+            && matches!(self.state, MushroomState::Idle | MushroomState::Walking)
+        {
+            self.startle(world_x.round() as i32);
+        }
+    }
+
     pub fn draw(&self, canvas: &mut Canvas, data: &Data, player_row: i32, ctx: &FrameContext) {
         if (ACTOR_ROW - player_row).abs() > 10
             || self.state == MushroomState::Hidden
@@ -187,8 +201,7 @@ impl Mushroom {
             }
         }
         let width = rows.iter().map(|r| r.chars().count()).max().unwrap_or(0) as i32;
-        let road_top = (ctx.horizon + 7).min(24);
-        let feet = (road_top - 1).min(24);
+        let feet = SCREEN_H - 7;
         let top = feet - (total as i32 - 1) + (total - visible) as i32;
         let x = self.x.round() as i32 - ctx.camera_x - width / 2;
         canvas.sprite(x, top, &rows, mask, &data.colors, WHITE);
@@ -235,6 +248,16 @@ mod tests {
             m.state,
             MushroomState::Idle | MushroomState::Frowning
         ));
+    }
+
+    #[test]
+    fn a_pebble_landing_nearby_starts_the_frown() {
+        let mut m = Mushroom::new(84.0);
+        m.startle_from(86.0, ACTOR_ROW);
+        assert_eq!(m.state, MushroomState::Frowning);
+        let mut far = Mushroom::new(84.0);
+        far.startle_from(86.0, ACTOR_ROW + 40);
+        assert_eq!(far.state, MushroomState::Walking);
     }
 
     #[test]

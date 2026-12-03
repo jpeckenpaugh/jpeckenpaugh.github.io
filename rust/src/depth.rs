@@ -34,7 +34,9 @@ pub fn window_start(position: i32) -> i32 {
 }
 
 /// A stable mapping from depth to the street's horizon row (0..30 screen).
-/// Low rows are close (sky-heavy); high rows are far (ground-heavy).
+/// Low rows are close (sky-heavy); high rows are far (ground-heavy). Kept for
+/// parity with `cottage_v04`; `FrameContext` now uses the sky window directly.
+#[allow(dead_code)]
 pub fn horizon(position: i32) -> i32 {
     let sky = sky_rows(position); // 5..25
     6 + (sky - SKY_MIN) * 8 / (SKY_MAX - SKY_MIN)

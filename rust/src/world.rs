@@ -81,13 +81,18 @@ pub struct Player {
     /// Battle consumables, id -> count. `#[serde(default)]` keeps old saves valid.
     #[serde(default)]
     pub inventory: BTreeMap<String, i32>,
+    /// Thrown pebbles left. The mechanic is real: `t` consumes one and a
+    /// projectile arcs toward the facing direction.
+    #[serde(default = "default_pebbles")]
+    pub pebbles: i32,
 }
 
 impl Default for Player {
     fn default() -> Self {
         Player {
             name: "Arin".into(),
-            x: 20,
+            // Start at the centre of the 100-column view, as travel_v01 does.
+            x: 50,
             row: 15,
             avatar: "player_01".into(),
             hp: 20,
@@ -120,6 +125,7 @@ impl Default for Player {
                 ("mushroom_tea".to_string(), 2),
                 ("herbal_tea".to_string(), 1),
             ]),
+            pebbles: default_pebbles(),
         }
     }
 }
@@ -204,6 +210,10 @@ fn default_row() -> i32 {
 
 fn default_avatar() -> String {
     "player_01".to_string()
+}
+
+fn default_pebbles() -> i32 {
+    6
 }
 
 /// Address comes from depth, as in travel_v01, not from x.

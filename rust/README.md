@@ -16,6 +16,7 @@ cargo run
 | `←` / `→` or `H` / `L` | Walk the avenue (camera eases behind you) |
 | `↑` / `↓` | Travel depth: 5-row stops, wrapping at 5 ↔ 200 |
 | `A` / `Enter` | Confirm, talk, advance dialog, attack |
+| `T` | Throw a pebble (real arc, 1 s cooldown, actors react) |
 | `S` | Back / skip dialog page / cancel targeting |
 | `M` | Journal (stats, quest, items, depth) |
 | `P` | Stat-point allocation |
@@ -36,7 +37,8 @@ temple, and Mushy's door are. Keep going down for Ave B and the roaming fight.
   walking depth changes the facades, not just the address.
 - Interactions are 2D: `docs/data/overworld.json` gives each trigger an
   `x`, `row`, and radii. The shop at the same x on the wrong row does nothing.
-- The camera eases toward the player instead of snapping.
+- The camera eases toward the player and keeps them centred in the 100-column
+  view (start x=50), matching `travel_v01`'s framing.
 
 ## Scene machines
 
@@ -48,10 +50,11 @@ The scene is composed from independent machines rather than one draw function:
 | `scene.rs` | The one place that knows draw order |
 | `sky.rs` | 124-row cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
 | `ground.rs` | Ground scatter + road that widens with distance; crossroads every 30 rows |
-| `houses.rs` | Per-house labels, window occupants (blink), vial/bottle objects |
+| `houses.rs` | `house_02` facades, mask-window occupants, labels, #10 vial rack |
 | `actors/mushroom.rs` | Patrol → frown → burrow → hidden → emerge state machine |
 | `actors/fairy.rs` | Horizontal drift, bob, flap sequence |
-| `hud.rs` | Objective line, prompt, stats band (rows 27–29 cleared first) |
+| `hud.rs` | Objective, real pebbles/throw/time block, prompt, stats band |
+| `throw.rs` | Pebble projectile, cooldown, and impact reactions |
 
 Houses are assigned to avenue rows and culled when you are elsewhere; the sky
 window and horizon shift with depth. The HUD objective follows quest 00's
@@ -65,7 +68,8 @@ active/complete text.
   `primary`/`b` walk frames; after fusion it becomes `mushroom_teen`.
 - Ambient actors: one patrolling mushroom with a burrow cycle and one fairy
   crossing the avenue.
-- Houses: labels `[#N Ave A]`, window occupants, and the #10 vial rack.
+- Houses: `house_02` facades with labels `[#N Ave A]`, occupants placed in the
+  mask window openings, the #10 vial rack, and #11 east of the door.
 - Sprites keep their `color_map` from `colors.json`; blink swaps the eye glyph.
 
 ## Data
@@ -84,7 +88,8 @@ uv run --no-project --with pyte --with pillow \
   python scripts/capture_rust.py --scenario shop --out /tmp/rust-shots
 ```
 
-Scenarios: `street`, `walk`, `depth`, `shop`, `battle`, `houses`, `actors`. The script backs up
+Scenarios: `street`, `walk`, `depth`, `shop`, `battle`, `houses`, `actors`,
+`door`, `throw`. The script backs up
 `saves/rust-slot1.json` so captures always start from New Game.
 
 ## Tests
@@ -93,16 +98,18 @@ Scenarios: `street`, `walk`, `depth`, `shop`, `battle`, `houses`, `actors`. The 
 cd rust && cargo test
 ```
 
-44 tests: depth math vs `cottage_v04` fixtures, sky/road, avatar facings/frames,
-mushroom variants, 2D trigger gating, house labels, actor state machines,
-HUD objective, combat, items, shop, stat points, recruitment, fusion, and
-save-shaped state.
+49 tests: depth math vs `cottage_v04` fixtures, sky/road, avatar facings/frames,
+mushroom variants, 2D trigger gating, house labels, window openings, actor
+state machines, throw cooldown/direction/reactions, HUD objective, combat,
+items, shop, stat points, recruitment, fusion, and save-shaped state.
 
 ## Deliberate simplifications
 
 - Depth is a staged projection: the band/horizon shifts and props cull by row,
   but sprites are not re-scaled per depth like a full 3D projection.
-- Pebble throwing and its HUD counters are not implemented.
+- Pebble throwing is implemented, but there are no collectible pebble pickups
+  yet; the player starts with 6.
+- Houses share one foreground baseline rather than Python's per-depth stagger.
 - Window occupants are center-cropped into the window openings rather than
   redrawn at larger scale; hat-band recolouring per house is skipped.
 - Battle Mushy uses the base art (same sprite family as the street variants).
