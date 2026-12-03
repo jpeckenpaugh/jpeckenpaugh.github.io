@@ -8,6 +8,8 @@
 //! ground window and the address label depend on that row, not on x.
 
 pub const STEP: i32 = 5;
+/// Travel moves one landscape row per press, as in travel_v01.
+pub const TRAVEL_STEP: i32 = 1;
 pub const TOTAL: i32 = 200;
 pub const SKY_MIN: i32 = 5;
 pub const SKY_MAX: i32 = 25;
@@ -57,18 +59,18 @@ pub fn address(position: i32) -> String {
 
 /// Next/previous 5-row stop with wrap-around, matching travel_v01's bounce.
 pub fn step_up(position: i32) -> i32 {
-    if position - STEP < STEP {
+    if position - TRAVEL_STEP < STEP {
         TOTAL
     } else {
-        position - STEP
+        position - TRAVEL_STEP
     }
 }
 
 pub fn step_down(position: i32) -> i32 {
-    if position + STEP > TOTAL {
+    if position + TRAVEL_STEP > TOTAL {
         STEP
     } else {
-        position + STEP
+        position + TRAVEL_STEP
     }
 }
 
@@ -108,9 +110,9 @@ mod tests {
     #[test]
     fn travel_steps_wrap() {
         assert_eq!(step_up(5), 200);
-        assert_eq!(step_up(15), 10);
+        assert_eq!(step_up(15), 14);
         assert_eq!(step_down(200), 5);
-        assert_eq!(step_down(15), 20);
+        assert_eq!(step_down(15), 16);
     }
 
     #[test]

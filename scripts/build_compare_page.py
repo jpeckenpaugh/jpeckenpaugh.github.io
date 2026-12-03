@@ -25,9 +25,9 @@ PAIRS = [
     (
         "main",
         "Main Street",
-        "Both builds at the start of the avenue. Python is at landscape position 15; "
-        "Rust is at depth row 15. Rust now centres the avatar in the 100-column view "
-        "instead of parking it at x=20.",
+        "Both builds at the start of the avenue: Python at landscape position 15, "
+        "Rust at row 15. Rust starts at the centre with a focal house behind the "
+        "player and one-row travel steps.",
         "py-main-1",
         "street-1",
         "world_story_v01.py — Main Street (position 15)",
@@ -36,9 +36,8 @@ PAIRS = [
     (
         "ave-a",
         "Ave A · Mushy's door",
-        "Python is at landscape position 30 (its knock row); Rust is at row 55. "
-        "These are the same content band — Rust travels in 5-row stops, so row 55 "
-        "is Ave A rather than Python's row 30.",
+        "Both are at their Ave A content row: Python at landscape position 30, "
+        "Rust at row 30. The door is reachable from the road centre in both.",
         "py-avea-1",
         "door-1",
         "world_story_v01.py — Ave A, [A Knock] #10 Ave A",
@@ -225,10 +224,12 @@ def build(src: Path, out: Path, before: Path | None = None) -> Path:
   <div class="notes">
     <h2>What changed in this pass</h2>
     <ul>
-      <li><strong>Camera/spawn:</strong> Rust starts at the avenue centre (x=550) with the camera already centred, so the player can walk both ways, like Python.</li>
+      <li><strong>Camera/spawn:</strong> Rust starts at the avenue centre (x=550) with the camera centred and a focal house directly behind the player, like Python's opening frame.</li>
+      <li><strong>Depth travel:</strong> one landscape row per press (was five), so the horizon, trees, and houses shift one row at a time instead of jumping.</li>
+      <li><strong>Trees:</strong> two rows of trees line the north/south street at the road sides and are projected from world rows, so they scroll past the player as depth changes.</li>
       <li><strong>Ground:</strong> houses, trees, flowers, and actors now share one foreground baseline (<code>FrameContext.ground_base</code>); they no longer anchor to the sky line.</li>
       <li><strong>Road:</strong> the road is projected from a world centre (550), so it travels with the ground when you strafe instead of sticking to the viewport.</li>
-      <li><strong>Houses:</strong> the <code>#10</code>/<code>#11</code> pair flanks a 22-column road corridor, leaving the street visible; occupants sit in mask windows.</li>
+      <li><strong>Houses:</strong> wider 54-column spacing, with the <code>#10</code>/<code>#11</code> pair flanking the road corridor; the door trigger is reachable from the road centre.</li>
       <li><strong>Prompt:</strong> the inline prompt now carries the address (<code>[ A / Knock ] #10 Ave A</code>), matching <code>[A Knock] #10 Ave A</code>; the separate top-centre depth address is gone.</li>
       <li><strong>HUD:</strong> <code>Pebbles / Throw / Time</code> are real: <code>t</code> consumes a pebble, a projectile arcs, the cooldown ticks, and the mushroom/fairy react. Evidence: <code>img/rust-throw-arc.png</code>, <code>img/rust-throw-reaction.png</code>, <code>img/python-throw.png</code>.</li>
       <li><strong>Sky:</strong> the cloud field is clipped by the depth window; at Ave A only five rows of sky remain, as in Python.</li>

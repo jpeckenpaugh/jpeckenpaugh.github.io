@@ -66,3 +66,21 @@ Python / previous Rust / new Rust (`docs/compare`).
 
 Still open: the 5-row vs 1-row depth model, per-house vertical staggering,
 objective copy (quest 00 vs travel story), and road pebble pickups.
+
+
+## Third pass — starting frame, travel, tree anchoring (2026-12-02)
+
+Follow-up to the reviewer's start-frame notes:
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Player had no house behind them at spawn | Only the avenue chain existed | Focal `house_02` behind the spawn at world row +8, centred on the road; visible while `row < 25` |
+| Stepping up/down jumped several spaces | Travel moved one 5-row depth stop per press | `TRAVEL_STEP=1`; the horizon and projected props move one row per press |
+| Trees did not follow the ground | Trees were fixed to screen rows | Trees are generated on world rows at the road sides and projected through `window_start`; they scroll past the player |
+| Ave A houses too close | 36-column spacing | 54-column spacing; #10/#11 remain the pair around the road corridor |
+| Door needed a long walk off the road | Trigger x radius 20 | Door x radius 45 so it is reachable from the road centre, matching travel_v01's wide trigger |
+
+Also moved Ave A content to row 30 (matching `travel_v01`'s trigger row) and
+updated the capture scenarios to 15 travel presses. 49 tests, zero warnings.
+
+Still open: per-house vertical staggering, objective copy, pebble pickups.

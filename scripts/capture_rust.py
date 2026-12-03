@@ -53,26 +53,27 @@ RIGHT = "\x1b[C"
 SCENARIOS = {
     "street": ([(0.8, "a"), (1.4, "a")], [2.2]),
     "walk": ([(0.8, "a"), (1.4, "a"), (2.0, RIGHT), (2.3, RIGHT)], [2.7]),
+    "step": ([(0.8, "a"), (1.4, "a"), (2.0, DOWN)], [1.8, 2.6]),
     "depth": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)],
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)],
         [5.2],
     ),
     "shop": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)]
         + [(5.0, LEFT * 13), (6.1, "a")],
         [5.9, 6.8],
     ),
     "houses": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)]
         + [(4.6 + 0.12 * i, RIGHT) for i in range(14)],
         [7.6],
     ),
     "actors": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)]
         + [(4.6, RIGHT * 5)],
         [5.4, 7.2],
     ),
@@ -80,22 +81,20 @@ SCENARIOS = {
     # x=515 door radius.
     "door": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.6, LEFT * 6)],
-        [5.7],
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)],
+        [5.2],
     ),
     # Ave A, throw right toward the walking mushroom; capture the arc and the
     # startled reaction.
     "throw": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)]
         + [(4.6, "t")],
         [4.8, 5.7],
     ),
     "battle": (
         [(0.8, "a"), (1.4, "a")]
-        + [(2.6 + 0.2 * i, DOWN) for i in range(8)]
-        + [(4.6, LEFT * 6)]
+        + [(2.2 + 0.1 * i, DOWN) for i in range(15)]
         + [(5.8, "a"), (6.3, "a"), (6.8, "a"), (7.3, "a"), (7.8, "a"), (8.3, "a")],
         [5.6, 6.2, 7.6, 9.0],
     ),

@@ -28,7 +28,7 @@ temple, and Mushy's door are. Keep going down for Ave B and the roaming fight.
 ## World and depth
 
 - 100×30 terminal, 1,100-column avenue.
-- Depth is real state: `row` runs 5..200 in 5-row stops and wraps.
+- Depth is real state: `row` runs 5..200 in 1-row travel steps and wraps.
 - The address is a function of depth, matching `travel_v01`:
   `Main Street < 50`, `#1 Ave A ≥ 50`, `Ave B ≥ 60`, `Ave C ≥ 90`.
 - The horizon, houses, ground band, and road shift with depth

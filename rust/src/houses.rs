@@ -14,7 +14,7 @@ use crate::frame::ROAD_CENTER_WORLD;
 use crate::world::{SCREEN_W, WORLD_W};
 
 /// World-x spacing used by the street's house chain.
-pub const HOUSE_SPACING: i32 = 36;
+pub const HOUSE_SPACING: i32 = 54;
 /// Facade width (`house_02`), used to leave a road corridor.
 pub const HOUSE_WIDTH: i32 = 32;
 /// The door house sits immediately west of the road; its east neighbour is
@@ -51,9 +51,9 @@ pub fn house_number(wx: i32) -> i32 {
 pub fn avenue_name(avenue_row: i32) -> &'static str {
     if avenue_row >= 90 {
         "Ave C"
-    } else if avenue_row >= 60 {
-        "Ave B"
     } else if avenue_row >= 50 {
+        "Ave B"
+    } else if avenue_row >= 30 {
         "Ave A"
     } else {
         "Main St"
@@ -64,10 +64,30 @@ pub fn house_label(wx: i32, avenue_row: i32) -> String {
     format!("[#{} {}]", house_number(wx), avenue_name(avenue_row))
 }
 
+/// A focal house behind the spawn, so the player starts in front of their
+/// house (as in world_story_v01) instead of on an empty stretch of road.
+fn draw_home(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
+    if ctx.row >= 25 {
+        return;
+    }
+    let Some(house) = data.obj("house_02").or_else(|| data.obj("house")) else {
+        return;
+    };
+    let height = house.art.len() as i32;
+    let base = ctx.horizon + 8;
+    let top = base - (height - 1);
+    let sx = ctx.road_center_screen - HOUSE_WIDTH / 2;
+    if sx + HOUSE_WIDTH > 0 && sx < SCREEN_W {
+        canvas.sprite(sx, top, &house.art, &house.mask, &data.colors, BROWN);
+        canvas.put(sx + HOUSE_WIDTH / 2, base - 3, '◎', (240, 200, 120));
+    }
+}
+
 pub fn draw(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
     let Some(house) = data.obj("house_02").or_else(|| data.obj("house")) else {
         return;
     };
+    draw_home(canvas, data, ctx);
     let height = house.art.len() as i32;
     let top = ctx.ground_base - (height - 1);
     for wx in house_slots() {
@@ -78,7 +98,7 @@ pub fn draw(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
 
                 let label = house_label(wx, avenue_row);
                 let lx = sx + (32 - label.chars().count() as i32) / 2;
-                if avenue_row >= 50 && top > 0 && sx > -16 {
+                if avenue_row >= 30 && top > 0 && sx > -16 {
                     // Labels sit on the horizon row; clear the strip first so
                     // ground scatter does not speckle the text.
                     canvas.fill(lx, top - 1, label.chars().count() as i32, 1, ' ', WHITE);
@@ -94,14 +114,14 @@ pub fn draw(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
 /// #11 sits east of the door so Ave A reads as facades on both sides, as in
 /// `travel_v01` (its left/right bands meet at the #10/#11 pair).
 fn house_avenues(wx: i32) -> &'static [i32] {
-    // The pair flanking the road is visible from Main Street as well, so the
-    // opening frame has a focal house (as travel_v01 does).
+    // The door pair lives on Ave A (row 30, matching travel_v01's trigger
+    // row). Main Street gets the focal home house instead.
     if wx == DOOR_HOUSE_WX || wx == DOOR_HOUSE_WX + 54 {
-        &[15, 55]
+        &[30]
     } else if (wx - ROAD_CENTER_WORLD).abs() <= 110 {
-        &[55]
+        &[30]
     } else if wx >= 650 {
-        &[75]
+        &[50]
     } else {
         &[15]
     }
@@ -114,7 +134,7 @@ fn visible_avenue_row(wx: i32, row: i32) -> Option<i32> {
     house_avenues(wx)
         .iter()
         .copied()
-        .filter(|r| (*r - row).abs() <= 20)
+        .filter(|r| (*r - row).abs() <= 10)
         .min_by_key(|r| (*r - row).abs())
 }
 
@@ -319,9 +339,9 @@ mod tests {
 
     #[test]
     fn ave_a_house_numbers_match_the_door_band() {
-        assert_eq!(house_label(DOOR_HOUSE_WX, 55), "[#10 Ave A]");
-        assert_eq!(house_label(DOOR_HOUSE_WX + 54, 55), "[#11 Ave A]");
-        assert_eq!(house_label(DOOR_HOUSE_WX - HOUSE_SPACING, 55), "[#9 Ave A]");
+        assert_eq!(house_label(DOOR_HOUSE_WX, 30), "[#10 Ave A]");
+        assert_eq!(house_label(DOOR_HOUSE_WX + 54, 30), "[#11 Ave A]");
+        assert_eq!(house_label(DOOR_HOUSE_WX - HOUSE_SPACING, 30), "[#9 Ave A]");
     }
 
     #[test]
@@ -336,8 +356,8 @@ mod tests {
     fn shared_first_facade_picks_one_avenue_per_depth() {
         assert_eq!(super::house_number(DOOR_HOUSE_WX), 10);
         assert_eq!(super::house_number(DOOR_HOUSE_WX + 54), 11);
-        assert_eq!(visible_avenue_row(DOOR_HOUSE_WX, 55), Some(55));
-        assert_eq!(visible_avenue_row(DOOR_HOUSE_WX, 15), Some(15));
+        assert_eq!(visible_avenue_row(DOOR_HOUSE_WX, 30), Some(30));
+        assert_eq!(visible_avenue_row(DOOR_HOUSE_WX, 15), None);
         assert_eq!(visible_avenue_row(3, 15), Some(15));
         assert!(super::house_slots().iter().all(|wx| {
             (*wx + HOUSE_WIDTH <= ROAD_CENTER_WORLD - 10) || (*wx >= ROAD_CENTER_WORLD + 10)

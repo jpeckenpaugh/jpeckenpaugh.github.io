@@ -7,13 +7,14 @@
 use crate::actors;
 use crate::canvas::{Canvas, GREEN, WHITE};
 use crate::data::Data;
+use crate::depth;
 use crate::frame::FrameContext;
 use crate::ground;
 use crate::houses;
 use crate::hud;
 use crate::sky;
 use crate::throw;
-use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_W, WORLD_W};
+use crate::world::{put_sprite, Player, StreetView, DOOR_X, SCREEN_H, SCREEN_W, WORLD_W};
 
 pub fn draw_world(
     canvas: &mut Canvas,
@@ -41,24 +42,29 @@ fn draw_sky(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
 }
 
 fn draw_treeline(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    // Travel_v01 mixes tree_large/_2/_3 in the roadside rows.
+    // Trees line both sides of the north/south street. They are anchored to
+    // world rows and projected through the ground window, so walking up/down
+    // scrolls them past the player in the opposite direction.
     let variants = ["tree_large", "tree_large_2", "tree_large_3"];
-    let mut wx = 24;
+    let start = depth::window_start(ctx.row);
+    let end = (start + 30).min(depth::TOTAL);
     let mut i = 0usize;
-    let base = ctx.ground_base - 1;
-    while wx < WORLD_W {
-        if let Some(tree) = data.obj(variants[i % variants.len()]) {
-            let sx = wx - ctx.camera_x;
-            let in_road = (wx - ctx.road_center_world).abs() < 26;
-            if !in_road && sx > -14 && sx < SCREEN_W {
+    let mut wr = start;
+    while wr <= end {
+        let base = ctx.horizon + (wr - start);
+        if base >= 1 && base < SCREEN_H {
+            if let Some(tree) = data.obj(variants[i % variants.len()]) {
                 let y = base - (tree.art.len() as i32 - 1);
-                canvas.sprite(sx, y, &tree.art, &tree.mask, &data.colors, GREEN);
+                for side in [-40, 40] {
+                    let sx = ctx.road_center_screen + side;
+                    if sx > -14 && sx < SCREEN_W {
+                        canvas.sprite(sx, y, &tree.art, &tree.mask, &data.colors, GREEN);
+                    }
+                }
             }
-            wx += 36;
-        } else {
-            wx += 36;
         }
         i += 1;
+        wr += 8;
     }
 }
 
