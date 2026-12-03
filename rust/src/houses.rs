@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use crate::canvas::{Canvas, BROWN, GREEN, WHITE};
+use crate::canvas::{Canvas, BROWN, WHITE};
 use crate::data::{Data, Sprite};
 use crate::depth;
 use crate::frame::FrameContext;
@@ -54,12 +54,12 @@ thread_local! {
     static LAYOUT: RefCell<Option<HouseLayout>> = const { RefCell::new(None) };
 }
 
-fn with_layout<F: FnOnce(&HouseLayout)>(data: &Data, f: F) {
+fn with_layout<R, F: FnOnce(&HouseLayout) -> R>(data: &Data, f: F) -> R {
     LAYOUT.with(|cell| {
         let mut slot = cell.borrow_mut();
         let layout = slot.get_or_insert_with(|| load_layout(data));
-        f(layout);
-    });
+        f(layout)
+    })
 }
 
 fn load_layout(data: &Data) -> HouseLayout {
@@ -219,35 +219,26 @@ fn house_specs() -> Vec<HouseSpec> {
     specs
 }
 
-enum DrawItem {
-    House(HouseSpec),
-    Tree(TreeSpec),
+pub fn collect(ctx: &FrameContext, data: &Data, backside: bool) -> Vec<crate::props::Item> {
+    let height = data
+        .obj("house_02")
+        .or_else(|| data.obj("house"))
+        .map(|house| house.art.len() as i32)
+        .unwrap_or(14);
+    with_layout(data, |layout| collect_inner(ctx, layout, backside, height))
 }
 
-pub fn draw_backside(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    with_layout(data, |layout| draw_pass(canvas, data, ctx, layout, true));
-}
-
-pub fn draw_foreground(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    with_layout(data, |layout| draw_pass(canvas, data, ctx, layout, false));
-}
-
-fn draw_pass(
-    canvas: &mut Canvas,
-    data: &Data,
+fn collect_inner(
     ctx: &FrameContext,
     layout: &HouseLayout,
     backside: bool,
-) {
-    let Some(house) = data.obj("house_02").or_else(|| data.obj("house")) else {
-        return;
-    };
-    let height = house.art.len() as i32;
+    height: i32,
+) -> Vec<crate::props::Item> {
+    use crate::props::{Item, Kind};
     let hidden = depth::hidden_ground_rows(ctx.row);
     let ground_top = ctx.horizon;
     let specs = house_specs();
-    let mut items: Vec<(i32, i32, i32, i32, DrawItem)> = Vec::new();
-
+    let mut items = Vec::new();
     for spec in specs {
         let (is_backside, y_base) = depth::horizon_depth_state(spec.depth, hidden, ground_top);
         if is_backside != backside {
@@ -268,7 +259,17 @@ fn draw_pass(
         if sx + HOUSE_WIDTH <= 0 || sx >= SCREEN_W || top + height <= 0 || top >= SCREEN_H {
             continue;
         }
-        items.push((y_base, top, sx, spec.depth, DrawItem::House(spec)));
+        items.push(Item {
+            x: sx,
+            y: top,
+            base_y: y_base,
+            depth: spec.depth,
+            z_bias: 0,
+            kind: Kind::House {
+                number: spec.number,
+                label: spec.label,
+            },
+        });
     }
 
     for tree in &layout.trees {
@@ -286,41 +287,47 @@ fn draw_pass(
         } else {
             road_start + tree.road_offset - ctx.camera_x
         };
-        let top = y_base - (tree.height - 1);
+        // Interhouse trees live in the house pass in travel_v01, which adds
+        // the same +1 baseline offset as the facades.
+        let top = y_base - (tree.height - 1) + 1;
         if sx + tree.width <= 0 || sx >= SCREEN_W || top + tree.height <= 0 || top >= SCREEN_H {
             continue;
         }
-        items.push((y_base, top, sx, tree.depth, DrawItem::Tree(tree.clone())));
+        items.push(Item {
+            x: sx,
+            y: top,
+            base_y: y_base,
+            depth: tree.depth,
+            z_bias: 0,
+            kind: Kind::Tree {
+                object_id: tree.object_id.clone(),
+            },
+        });
     }
+    items
+}
 
-    if backside {
-        items.sort_by_key(|(_y, _top, _x, depth, _item)| *depth);
-    } else {
-        items.sort_by_key(|(y, top, x, _depth, _item)| (*y, *top, *x));
-    }
-
-    for (_y, top, sx, _depth, item) in items {
-        match item {
-            DrawItem::House(spec) => {
-                draw_facade(canvas, data, house, sx, top, spec.number, ctx, layout);
-                let label = &spec.label;
-                let lx = sx + (HOUSE_WIDTH - label.chars().count() as i32) / 2 - 1;
-                let ly = top + ((height - 1).min(5) - 3) + 1;
-                if ly >= 0
-                    && ly < SCREEN_H
-                    && lx + label.chars().count() as i32 > 0
-                    && lx < SCREEN_W
-                {
-                    canvas.fill(lx, ly, label.chars().count() as i32, 1, ' ', WHITE);
-                    canvas.text(lx, ly, label, WHITE);
-                }
-            }
-            DrawItem::Tree(tree) => {
-                if let Some(obj) = data.obj(&tree.object_id) {
-                    canvas.sprite(sx, top, &obj.art, &obj.mask, &data.colors, GREEN);
-                }
-            }
-        }
+pub fn draw_house_item(
+    canvas: &mut Canvas,
+    data: &Data,
+    ctx: &FrameContext,
+    number: i32,
+    label: &str,
+    sx: i32,
+    top: i32,
+) {
+    let Some(house) = data.obj("house_02").or_else(|| data.obj("house")) else {
+        return;
+    };
+    let height = house.art.len() as i32;
+    with_layout(data, |layout| {
+        draw_facade(canvas, data, house, sx, top, number, ctx, layout);
+    });
+    let lx = sx + (HOUSE_WIDTH - label.chars().count() as i32) / 2 - 1;
+    let ly = top + ((height - 1).min(5) - 3) + 1;
+    if ly >= 0 && ly < SCREEN_H && lx + label.chars().count() as i32 > 0 && lx < SCREEN_W {
+        canvas.fill(lx, ly, label.chars().count() as i32, 1, ' ', WHITE);
+        canvas.text(lx, ly, label, WHITE);
     }
 }
 
@@ -457,7 +464,8 @@ fn draw_occupant(
     let max_x = last.1;
     let time = house_time(ctx);
     let seed = number as f32 * 0.73 + house.art.len() as f32 * 0.11;
-    let wave = (time * 0.42 + seed).sin();
+    let step = (time / 0.9).floor() as i32;
+    let wave = (step as f32 * 0.7 + seed).sin();
     let x_norm = 0.5 + 0.5 * wave;
 
     let base_art = opponent
@@ -478,17 +486,18 @@ fn draw_occupant(
 
     let span = (max_x - min_x + occ_w).max(1);
     let occ_x0 = min_x - occ_w + 1 + (span as f32 * x_norm) as i32;
-    let floor_offset = 1 + ((time * 0.9 + seed).sin().abs() * 2.0) as i32;
-    let moving_back = (time * 0.42 + seed).cos() < 0.0;
+    let floor_offset = 1 + (step + number).rem_euclid(3);
+    let moving_back = step.rem_euclid(4) >= 2;
+    let frame_index = (step + number).rem_euclid(3);
 
     let frame = if moving_back && mushroom {
-        match ((time * 0.8 + seed) as i32).rem_euclid(3) {
+        match frame_index {
             0 => "back_a",
             1 => "back_b",
             _ => "back_primary",
         }
     } else {
-        match ((time * 0.8 + seed) as i32).rem_euclid(3) {
+        match frame_index {
             0 => "a",
             1 => "b",
             _ => "primary",

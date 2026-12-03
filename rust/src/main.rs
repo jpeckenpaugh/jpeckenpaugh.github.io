@@ -22,6 +22,7 @@ mod ground;
 mod horizon;
 mod houses;
 mod hud;
+mod props;
 mod scene;
 mod sky;
 mod throw;

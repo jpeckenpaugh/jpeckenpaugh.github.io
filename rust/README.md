@@ -56,6 +56,7 @@ The scene is composed from independent machines rather than one draw function:
 | --- | --- |
 | `frame.rs` | `FrameContext`: depth, sky window, horizon, camera, time |
 | `scene.rs` | The one place that knows draw order |
+| `props.rs` | Shared horizon/house/tree drawable list, sorted like `travel_v01` |
 | `sky.rs` | 1100-column cloud field, drift, clipped by `sky_rows` (25→5 with depth) |
 | `ground.rs` | Ground scatter + road that widens with distance; crossroads every 30 rows |
 | `horizon.rs` | Centered `house_02`, flanking trees, border treeline; backside/foreground split |
@@ -132,10 +133,8 @@ recruitment, fusion, and save-shaped state.
   but sprites are not re-scaled per depth like a full 3D projection.
 - Pebble throwing is implemented, but there are no collectible pebble pickups
   yet; the player starts with 6.
-- Occupant patrol is a deterministic continuous approximation; Python's stepped
-  random pose update and occupant blink phase are not ported yet.
-- Python sorts houses and horizon sprites together; Rust draws houses after the
-  horizon foreground for now.
+- Occupant patrol is deterministic and stepped; Python's random pose sequence
+  and occupant blink phase are not ported yet.
 - Window occupants are center-cropped into the window openings rather than
   redrawn at larger scale.
 - Battle Mushy uses the base art (same sprite family as the street variants).

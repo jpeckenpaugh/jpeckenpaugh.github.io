@@ -121,19 +121,25 @@
       positions block the player. Houses and off-road trees are no longer
       walk-through because they are outside the corridor. Unit tests cover both
       road clamp and actor blocking.</li>
+    <li><strong>Shared draw order:</strong> houses, interhouse trees, and horizon
+      sprites now collect into one list and sort by
+      <code>(base_y, z_bias, y, x)</code> / <code>(depth, z_bias)</code>, matching
+      Python instead of drawing all houses after all horizon sprites.</li>
   </ul>
 
   <h2>Still open</h2>
   <ul>
-    <li><strong>Occupant timing:</strong> Rust uses a deterministic continuous
+    <li><strong>Occupant timing:</strong> Rust uses a deterministic stepped
       patrol; Python uses a random stepped pose update. Positions and
       visibility are equivalent, but the exact frame phase differs.</li>
     <li><strong>Occupant blink:</strong> frame phase is not ported yet.</li>
     <li><strong>Ground scatter:</strong> generative glyph differences remain.</li>
-    <li><strong>House/layer ordering:</strong> houses are currently drawn after
-      horizon foreground; Python sorts houses and trees together by base row and
-      z-bias. One row-45 span difference remains at a tree edge.</li>
+    <li><strong>Normal Rust layout:</strong> cloud/tree generation still uses
+      local generation unless <code>--parity</code> loads the Python fixtures.</li>
   </ul>
+  <p>House-only span checks are now <strong>0 mismatches at rows 25, 35, and
+  45</strong>. Exact glyph differences in that layer are occupant frame/blink
+  phase, not anchoring.</p>
 
   <h2>Reproduce</h2>
   <p><code>python3.14 scripts/export_house_layout.py</code></p>

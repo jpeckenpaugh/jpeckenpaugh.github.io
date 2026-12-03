@@ -5,6 +5,8 @@
 //! is a separate call so later machines can grow without touching `world`
 //! state.
 
+use std::collections::HashSet;
+
 use crate::actors;
 use crate::canvas::{Canvas, WHITE};
 use crate::data::Data;
@@ -13,6 +15,7 @@ use crate::ground;
 use crate::horizon;
 use crate::houses;
 use crate::hud;
+use crate::props;
 use crate::sky;
 use crate::throw;
 use crate::world::{put_sprite, Player, StreetView, DOOR_X};
@@ -164,6 +167,25 @@ mod layer_tests {
     }
 }
 
+fn prune_blocked_border_trees(items: &mut Vec<props::Item>) {
+    let blocked: HashSet<i32> = items
+        .iter()
+        .filter_map(|item| match &item.kind {
+            props::Kind::House { .. } => Some(item.base_y),
+            _ => None,
+        })
+        .flat_map(|base| [base, base + 1])
+        .collect();
+    if blocked.is_empty() {
+        return;
+    }
+    items.retain(|item| {
+        !(item.z_bias == 20
+            && matches!(&item.kind, props::Kind::Sprite { .. })
+            && blocked.contains(&item.base_y))
+    });
+}
+
 pub fn draw_world(
     canvas: &mut Canvas,
     data: &Data,
@@ -176,21 +198,31 @@ pub fn draw_world(
     if layers.sky {
         draw_sky(canvas, data, ctx);
     }
-    // Backside sprites go under the ground so it can occlude them.
+    // Houses and horizon share one sorted list, as in travel_v01.
+    let mut backside = Vec::new();
+    let mut foreground = Vec::new();
     if layers.horizon {
-        horizon::draw_backside(canvas, data, ctx);
+        backside.extend(horizon::collect(data, ctx, true));
+        foreground.extend(horizon::collect(data, ctx, false));
     }
     if layers.houses {
-        houses::draw_backside(canvas, data, ctx);
+        backside.extend(houses::collect(ctx, data, true));
+        foreground.extend(houses::collect(ctx, data, false));
+    }
+    // travel_v01 blocks border treeline sprites on house baselines so a tree
+    // never sprouts through a facade window.
+    prune_blocked_border_trees(&mut backside);
+    prune_blocked_border_trees(&mut foreground);
+    backside.sort_by_key(|item| (item.depth, item.z_bias));
+    for item in &backside {
+        props::draw(canvas, data, ctx, item);
     }
     if layers.ground {
         ground::draw(canvas, data, ctx);
     }
-    if layers.horizon {
-        horizon::draw_foreground(canvas, data, ctx);
-    }
-    if layers.houses {
-        houses::draw_foreground(canvas, data, ctx);
+    foreground.sort_by_key(|item| (item.base_y, item.z_bias, item.y, item.x));
+    for item in &foreground {
+        props::draw(canvas, data, ctx, item);
     }
     if layers.ambient {
         actors::draw(canvas, data, player, ctx);

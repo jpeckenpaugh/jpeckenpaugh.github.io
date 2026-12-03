@@ -111,7 +111,10 @@ removed. Interhouse trees, per-house accent/eye/hat variants, moving
 window-clipped occupants, and road/actor collision landed in the same pass.
 Result page: `reports/anchors-2026-12-03`.
 
-Still open: house/horizon draw ordering, exact occupant patrol/blink timing;
-ground scatter remains generative; blink is disabled for exact actor captures;
-normal Rust uses its own cloud/tree generation unless `--parity` loads the
-Python fixtures. `cargo test` is 59 green.
+Houses, interhouse trees, and horizon sprites now share one sorted draw list
+(`props.rs`); house-only span checks match at rows 25/35/45.
+
+Still open: exact occupant patrol/blink timing; ground scatter remains
+generative; blink is disabled for exact actor captures; normal Rust uses its
+own cloud/tree generation unless `--parity` loads the Python fixtures.
+`cargo test` is 59 green.

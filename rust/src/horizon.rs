@@ -9,7 +9,7 @@
 
 use std::cell::RefCell;
 
-use crate::canvas::{Canvas, BROWN, GREEN};
+use crate::canvas::{BROWN, GREEN};
 use crate::data::Data;
 use crate::depth;
 use crate::frame::FrameContext;
@@ -43,20 +43,16 @@ thread_local! {
     static FIELD: RefCell<Option<Horizon>> = const { RefCell::new(None) };
 }
 
-pub fn draw_backside(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    with_horizon(data, |horizon| horizon.draw(canvas, data, ctx, true));
+pub fn collect(data: &Data, ctx: &FrameContext, backside: bool) -> Vec<crate::props::Item> {
+    with_horizon(data, |horizon| horizon.collect(ctx, backside))
 }
 
-pub fn draw_foreground(canvas: &mut Canvas, data: &Data, ctx: &FrameContext) {
-    with_horizon(data, |horizon| horizon.draw(canvas, data, ctx, false));
-}
-
-fn with_horizon<F: FnOnce(&Horizon)>(data: &Data, f: F) {
+fn with_horizon<R, F: FnOnce(&Horizon) -> R>(data: &Data, f: F) -> R {
     FIELD.with(|cell| {
         let mut slot = cell.borrow_mut();
         let horizon = slot.get_or_insert_with(|| Horizon::new(data));
-        f(horizon);
-    });
+        f(horizon)
+    })
 }
 
 impl Horizon {
@@ -69,10 +65,11 @@ impl Horizon {
         generate(data)
     }
 
-    fn draw(&self, canvas: &mut Canvas, data: &Data, ctx: &FrameContext, backside: bool) {
+    fn collect(&self, ctx: &FrameContext, backside: bool) -> Vec<crate::props::Item> {
+        use crate::props::{Item, Kind};
         let hidden = depth::hidden_ground_rows(ctx.row);
         let ground_top = ctx.horizon;
-        let mut items: Vec<(i32, i32, i32, i32, &HorizonSprite)> = Vec::new();
+        let mut items = Vec::new();
         for sprite in &self.sprites {
             if sprite.z_bias == 20 && ground::crossroad_row_phase(sprite.depth).is_some() {
                 continue;
@@ -88,26 +85,20 @@ impl Horizon {
             if x0 + sprite.width <= 0 || x0 >= SCREEN_W {
                 continue;
             }
-            items.push((y_base, sprite.z_bias, y0, x0, sprite));
+            items.push(Item {
+                x: x0,
+                y: y0,
+                base_y: y_base,
+                depth: sprite.depth,
+                z_bias: sprite.z_bias,
+                kind: Kind::Sprite {
+                    art: sprite.art.clone(),
+                    mask: sprite.mask.clone(),
+                    fallback: sprite.fallback,
+                },
+            });
         }
-
-        if backside {
-            // True world depth is more reliable than compressed screen Y.
-            items.sort_by_key(|(_base, z, _y, _x, sprite)| (sprite.depth, *z));
-        } else {
-            items.sort_by_key(|(base, z, y, x, _sprite)| (*base, *z, *y, *x));
-        }
-
-        for (_base, _z, y, x, sprite) in items {
-            canvas.sprite(
-                x,
-                y,
-                &sprite.art,
-                &sprite.mask,
-                &data.colors,
-                sprite.fallback,
-            );
-        }
+        items
     }
 }
 

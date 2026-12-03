@@ -123,7 +123,8 @@ Per-house palettes/hat bands, moving window occupants, interhouse trees, and
 road/actor collision landed in the same pass. Result page:
 `reports/anchors-2026-12-03`.
 
-Remaining open: house/horizon draw ordering, exact occupant patrol/blink
-timing; ground scatter remains generative; normal Rust still generates its own
-cloud/tree layout unless `--parity` loads the Python fixture. `cargo test` is
-59 green.
+Houses, interhouse trees, and horizon sprites now share one sorted draw list
+(`props.rs`); house-only spans match at rows 25/35/45. Remaining open: exact
+occupant patrol/blink timing; ground scatter remains generative; normal Rust
+still generates its own cloud/tree layout unless `--parity` loads the Python
+fixture. `cargo test` is 59 green.
