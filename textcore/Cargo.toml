@@ -1,0 +1,15 @@
+[package]
+name = "textcore"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic no_std text game core (arm-rs style guest) with std host runner"
+
+[lib]
+name = "textcore"
+path = "src/lib.rs"
+
+[[bin]]
+name = "textcore-play"
+path = "src/bin/play.rs"
+
+[dependencies]
