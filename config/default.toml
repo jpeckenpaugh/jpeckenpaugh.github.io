@@ -1,0 +1,9 @@
+[app]
+name = "RPG Rebuild"
+entry = "main.py"
+save_slot = 1
+save_path = "saves/slot1.json"
+
+[viewport]
+width = 100
+height = 10
