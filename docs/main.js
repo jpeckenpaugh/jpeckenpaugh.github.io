@@ -1,3 +1,5 @@
+import { createLokartaClassicControl, VERSION } from "./lokarta-classic-control.mjs";
+
 const statusEl = document.getElementById("status");
 const termEl = document.getElementById("terminal");
 const keyboardEl = document.getElementById("virtual-keyboard");
@@ -20,6 +22,14 @@ const term = new Terminal({
     foreground: "#e8e4dc",
   },
 });
+
+const lokartaControl = createLokartaClassicControl({
+  term,
+  getEnqueueKey: () => window.enqueueKey,
+  dismissOverlays,
+  focusTerminal: () => term.focus(),
+});
+window.lokartaClassic = { version: VERSION, control: lokartaControl };
 
 initTerminal();
 setupVirtualKeyboard();
@@ -403,6 +413,22 @@ function setupVirtualKeyboard() {
       window.enqueueKey(key);
     }
   });
+}
+
+function dismissOverlays() {
+  const tips = document.getElementById("tips-modal");
+  if (tips && !tips.classList.contains("hidden")) {
+    const closeBtn = document.getElementById("tips-close");
+    if (closeBtn) {
+      closeBtn.click();
+    } else {
+      tips.classList.add("hidden");
+    }
+  }
+  const debug = document.getElementById("debug-modal");
+  if (debug) debug.classList.add("hidden");
+  const docsMenu = document.getElementById("docs-menu");
+  if (docsMenu) docsMenu.classList.add("hidden");
 }
 
 function initTipsModal() {
